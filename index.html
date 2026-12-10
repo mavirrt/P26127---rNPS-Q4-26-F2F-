@@ -213,13 +213,13 @@ function buildSide(){
       qs.forEach(q=>h+=item(q,true));
     } else qs.forEach(q=>h+=item(q,false));
   });
-  if(D.open_ended.length){h+=`<div class="qsec">Câu mở (chưa code – không chạy bảng)</div>`;D.open_ended.forEach(o=>h+=`<div class="qi dis"><span class="v">${esc(o.id)}</span><span class="t">${o.n.toLocaleString('vi')} câu trả lời</span></div>`)}
+  if(D.open_ended.length){h+=`<div class="qsec">Câu mở (chưa code – không chạy bảng)</div>`;D.open_ended.forEach(o=>h+=`<div class="qi dis"><span class="v">${esc(o.id)}</span><span class="t" title="${esc(o.title||'')}">${esc(o.title||'')} · ${o.n.toLocaleString('vi')} câu</span></div>`)}
   $('#qlist').innerHTML=h;
   document.querySelectorAll('.qi[data-id]').forEach(e=>e.onclick=()=>{S.cur=e.dataset.id;$('#side').classList.remove('open');render()});
 }
 function item(q,sub){
   const tag=q.kind==='num'?'Số':q.scale?(q.nps?'NPS':'Thang điểm'):q.multi?'MA':'SA';
-  return `<div class="qi ${sub?'sub':''} ${S.cur===q.id?'on':''}" data-id="${esc(q.id)}"><span class="v">${esc(sub?q.topic:q.id)}</span><span class="t">${esc(sub?(q.topic_title||''):(q.title||''))}</span><span class="tag">${tag}</span></div>`;
+  return `<div class="qi ${sub?'sub':''} ${S.cur===q.id?'on':''}" data-id="${esc(q.id)}" title="${esc(fullTitle(q))}"><span class="v">${esc(sub?q.topic:q.id)}</span><span class="t">${esc(sub?(q.topic_title||''):(q.title||''))}</span><span class="tag">${tag}</span></div>`;
 }
 function buildStatus(){
   const cnt={};D.status.forEach(s=>cnt[s]=(cnt[s]||0)+1);
@@ -357,7 +357,7 @@ function render(){
     q=Q[S.cur]||D.questions[0];S.cur=q.id;
     rows=q.kind==='num'?tabNum(q,cols):tabCat(q,cols);
     title=fullTitle(q);
-    meta=q.kind==='num'?'Câu số':q.scale?(q.nps?'Thang 0–10 · NPS':`Thang ${q.scale_min}–10`):(q.multi?'Nhiều lựa chọn (MA)':'Một lựa chọn (SA)');
+    meta=(q.note?esc(q.note)+' · ':'')+(q.kind==='num'?'Câu số':q.scale?(q.nps?'Thang 0–10 · NPS':`Thang ${q.scale_min}–10`):(q.multi?'Nhiều lựa chọn (MA)':'Một lựa chọn (SA)'));
   }
   const showC=S.view!=='pct',showP=S.view!=='count';
   const b=Q[S.banner];

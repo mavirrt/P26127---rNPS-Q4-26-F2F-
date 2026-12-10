@@ -8,7 +8,9 @@ import pandas as pd
 
 lab_f, code_f, out_f = sys.argv[1:4]
 titles = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else {}
-titles = {k: v for k, v in titles.items() if isinstance(v, str) and v.strip() and not k.startswith('_')}
+notes = {k: v.get('note', '') for k, v in titles.items() if isinstance(v, dict)}
+titles = {k: (v.get('t', '') if isinstance(v, dict) else v) for k, v in titles.items() if not k.startswith('_')}
+titles = {k: v for k, v in titles.items() if isinstance(v, str) and v.strip()}
 L = pd.read_csv(lab_f, dtype=str, keep_default_na=False)
 C = pd.read_csv(code_f, dtype=str, keep_default_na=False)
 assert list(L.SubjectNum) == list(C.SubjectNum), 'Data_Label và Data_Code lệch dòng'
@@ -61,9 +63,10 @@ def order_key(c):
 for c in sorted(info, key=order_key):
     d, g = info[c], base_of(c)
     topic = c.split(' | ')[1] if ' | ' in c else ''
-    q = dict(id=c, group=g, topic=topic, title=titles.get(g, ''), topic_title=titles.get(c, '') if topic else '', kind=d['kind'])
+    q = dict(id=c, group=g, topic=topic, title=titles.get(g, ''), topic_title=titles.get(c, '') if topic else '',
+             note=notes.get(c) or notes.get(g, ''), kind=d['kind'])
     if d['kind'] == 'oe':
-        oe_list.append(dict(id=c, n=int((C[c].str.strip() != '').sum()))); continue
+        oe_list.append(dict(id=c, title=titles.get(c, ''), n=int((C[c].str.strip() != '').sum()))); continue
     lv, cv = L[c].str.strip(), C[c].str.strip()
     if d['kind'] == 'num':
         q['data'] = [float(v) if v else None for v in cv]
