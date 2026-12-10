@@ -54,7 +54,11 @@ nav{background:var(--surface);border-right:1px solid var(--rule);display:flex;fl
 
 /* main */
 main{overflow:auto;min-width:0}
-.ctrl{position:sticky;top:0;z-index:5;background:rgba(243,245,248,.94);backdrop-filter:blur(6px);padding:14px 32px 12px;border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center}
+.ctrl{position:sticky;top:0;z-index:5;background:#F3F5F8;padding:12px 32px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:10px}
+.crow{display:flex;align-items:center;gap:12px 24px;min-height:34px;flex-wrap:wrap}
+.crow .btn,.crow select,.pill,.seg{height:34px}
+.pill{height:30px}
+.grp.grow{flex:1;min-width:0;flex-wrap:nowrap}
 .grp{display:flex;align-items:center;gap:8px}
 .grp>span{font-size:13px;color:var(--muted)}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
@@ -74,14 +78,14 @@ select{padding:6px 30px 6px 11px;border:1px solid var(--rule-2);border-radius:8p
 .btn{border:1px solid var(--rule-2);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
 .btn:hover{border-color:var(--navy)}
 .btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
-.dd{position:relative;display:inline-block}
-.bchips{display:inline-flex;gap:8px;flex-wrap:wrap}
-.bchip{display:inline-flex;align-items:center;gap:2px;background:var(--sel-50);border:1px solid #C9D6FB;border-radius:9px;padding:1px 2px 1px 1px}
-.bchip.empty{background:#FFF4DC;border-color:#EBCF8C}
-.bchip .btn{border:0;background:none;padding:5px 8px}
+.dd{display:inline-block}
+.bchips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:1;align-items:center;scrollbar-width:thin;padding:1px 0}
+.bchip{flex:none;height:32px;display:inline-flex;align-items:center;gap:2px;background:var(--sel-50);border:1px solid #C9D6FB;border-radius:9px;padding:1px 2px 1px 1px}
+.bchip.unset{background:#FFF4DC;border-color:#EBCF8C}
+.bchip .btn{border:0;background:none;padding:0 8px;height:30px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bchip .rx{border:0;background:none;cursor:pointer;font-size:15px;color:var(--muted);padding:0 6px}
-#addB{max-width:230px}
-.ddp{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;border:1px solid var(--rule-2);border-radius:10px;box-shadow:0 12px 32px rgba(15,25,45,.16);padding:8px 0;min-width:280px;max-width:380px;max-height:60vh;overflow:auto}
+#addB{width:210px;flex:none}
+.ddp{position:fixed;top:0;left:0;z-index:60;background:#fff;border:1px solid var(--rule-2);border-radius:10px;box-shadow:0 12px 32px rgba(15,25,45,.16);padding:8px 0;min-width:280px;max-width:380px;max-height:60vh;overflow:auto}
 .ddg{padding:4px 14px 8px}
 .ddg+.ddg{border-top:1px solid var(--rule);padding-top:10px}
 .ddh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin-bottom:4px}
@@ -244,12 +248,16 @@ tr:hover .rf,.rf:focus-visible{opacity:1;border-color:var(--rule-2)}
   </nav>
   <main>
     <div class="ctrl">
-      <div class="grp"><span>Phiếu</span><div class="pills" id="stchips"></div></div>
-      <div class="grp"><span>Cột</span><div class="dd"><button class="btn" id="bcolBtn" data-t="STD" aria-haspopup="true" aria-expanded="false">Như report</button><div class="ddp" hidden></div></div></div>
-      <div class="grp"><span>Lọc</span><select id="addB" aria-label="Lọc theo câu"></select><span id="bchips" class="bchips"></span></div>
-      <div class="grp"><span>Hiện</span><div class="seg" id="view"><button data-v="both">% và số phiếu</button><button data-v="pct">%</button><button data-v="count">Số phiếu</button></div></div>
-      <div class="sw" id="sigsw" role="switch" tabindex="0"><i></i>Sig test</div>
-      <div class="count" id="cnt"></div>
+      <div class="crow">
+        <div class="grp"><span>Phiếu</span><div class="pills" id="stchips"></div></div>
+        <div class="grp"><span>Hiện</span><div class="seg" id="view"><button data-v="both">% và số phiếu</button><button data-v="pct">%</button><button data-v="count">Số phiếu</button></div></div>
+        <div class="sw" id="sigsw" role="switch" tabindex="0"><i></i>Sig test</div>
+        <div class="count" id="cnt"></div>
+      </div>
+      <div class="crow">
+        <div class="grp"><span>Cột</span><div class="dd"><button class="btn" id="bcolBtn" data-t="STD" aria-haspopup="true" aria-expanded="false">Như report</button></div></div>
+        <div class="grp grow"><span>Lọc</span><select id="addB" aria-label="Lọc theo câu"></select><div id="bchips" class="bchips"></div></div>
+      </div>
       <div class="fchips" id="fchips" hidden></div>
     </div>
     <div class="content" id="content"></div>
@@ -262,6 +270,7 @@ tr:hover .rf,.rf:focus-visible{opacity:1;border-color:var(--rule-2)}
   <div class="mf"><button class="btn" id="fCancel">Hủy</button><button class="btn pri" id="fOk">Áp dụng bộ lọc</button></div>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="ddp" id="ddp" hidden></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -282,12 +291,13 @@ function init(d){
   document.querySelectorAll('#view button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render()});
   const sw=$('#sigsw');sw.onclick=()=>{S.sig=!S.sig;render()};sw.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();sw.click()}};
   $('#addB').onchange=e=>{const v=e.target.value;e.target.value='';if(!v)return;let k=S.filters.findIndex(x=>x.q===v);if(k<0){S.filters.push({q:v,codes:new Set()});k=S.filters.length-1}render();
-    const b=document.querySelector(`[data-t="${k}"]`);if(b)openBcol(String(k),b,b.nextElementSibling)};
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&b.closest('.dd')){e.stopPropagation();const p=b.nextElementSibling;const open=!p.hidden;closeBcol();if(!open)openBcol(b.dataset.t,b,p)}
+    const b=document.querySelector(`[data-t="${k}"]`);if(b)openBcol(String(k),b,$('#ddp'))};
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&b.closest('.dd')){e.stopPropagation();const p=$('#ddp');const open=!p.hidden&&p.dataset.t===b.dataset.t;closeBcol();if(!open)openBcol(b.dataset.t,b,p)}
     const x=e.target.closest('[data-rx]');if(x){S.filters.splice(+x.dataset.rx,1);render()}});
-  document.addEventListener('click',e=>{if(!e.target.closest('.dd'))closeBcol()},true);
+  document.addEventListener('click',e=>{if(!e.target.closest('.dd')&&!e.target.closest('#ddp'))closeBcol()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBcol()});
   $('#q').oninput=buildSide;
+  $('main').addEventListener('scroll',closeBcol);window.addEventListener('resize',closeBcol);$('#bchips').addEventListener('scroll',closeBcol);
   $('#fCancel').onclick=()=>$('#mbg').style.display='none';
   $('#mbg').onclick=e=>{if(e.target.id==='mbg')$('#mbg').style.display='none'};
   $('#menuBtn').onclick=()=>$('#side').classList.toggle('open');
@@ -372,7 +382,17 @@ const PREV={wave:"Q2'26",Q1:{T:54,'S9:1':43,'S9:2':63,'S9:3':57,'S9:4':60,
   'S10:4':44,'S10:4|S9:1':31,'S10:4|S9:2':57,'S10:4|S9:3':48,
   'S10:2':55,'S10:2|S9:1':43,'S10:2|S9:2':63,'S10:2|S9:3':54,'S10:2|S9:4':60,
   'S10:1':53,'S10:1|S9:1':58,'S10:1|S9:3':46}};
-const prevNps=(q,c)=>{if(S.filters.some(f=>f.codes.size))return NaN;const t=PREV[q.id];return t&&c.key in t?t[c.key]:NaN};
+// Số Q2'26 khớp với ô đang xem: ghép khóa cột với bộ lọc 1 code ở S2/S9/S10
+function prevNps(q,c){
+  const t=PREV[q.id];if(!t)return NaN;
+  const parts={};if(c.key&&c.key!=='T')c.key.split('|').forEach(x=>{const [a,b]=x.split(':');parts[a]=b});
+  for(const f of S.filters){if(!f.codes.size||!['S2','S9','S10'].includes(f.q)||f.codes.size!==1)continue;
+    const v=String([...f.codes][0]);if(parts[f.q]&&parts[f.q]!==v)return NaN;parts[f.q]=v}
+  const has_=k=>k in parts,P=k=>k+':'+parts[k];
+  const k=has_('S10')?(has_('S2')?null:has_('S9')?P('S10')+'|'+P('S9'):P('S10')):has_('S9')?(has_('S2')?P('S9')+'|'+P('S2'):P('S9')):has_('S2')?P('S2'):'T';
+  return k&&k in t?t[k]:NaN;
+}
+const prevOther=()=>S.filters.filter(f=>f.codes.size&&!(['S2','S9','S10'].includes(f.q)&&f.codes.size===1)).map(f=>f.q);
 const F0=x=>isFinite(x)?Math.round(x).toLocaleString('vi'):'–';
 const DIFF=x=>!isFinite(x)?'–':x>0?`<span style="color:var(--pro)">+${x}</span>`:x<0?`<span style="color:var(--det)">−${-x}</span>`:'0';
 const testable=(cols,a,b)=>a!==b&&cols[a].grp>0&&cols[a].grp===cols[b].grp&&!cols[a].sub&&!cols[b].sub;
@@ -556,7 +576,9 @@ function overview(q,cols,rows,isSum,g){
 function render(){
   location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),bs:S.bsel,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
   $('#bcolBtn').textContent='Như report'+bcolLabel('STD');buildAddB();
-  $('#bchips').innerHTML=S.filters.map((f,k)=>`<span class="bchip ${f.codes.size?'':'empty'}"><span class="dd"><button class="btn" data-t="${k}" aria-haspopup="true" title="${esc(fullTitle(Q[f.q]||{id:f.q}))}">${esc(f.q)}${bcolLabel(String(k))}</button><span class="ddp" hidden></span></span><button class="rx" data-rx="${k}" aria-label="Bỏ lọc ${esc(f.q)}">×</button></span>`).join('')+(S.filters.length>1?'<button class="link" id="clrF2">Bỏ tất cả</button>':'');
+  const sig=S.filters.map(f=>f.q).join('|');
+  if(sig!==window._chipSig){window._chipSig=sig;$('#bchips').innerHTML=S.filters.map((f,k)=>`<span class="bchip ${f.codes.size?'':'unset'}"><span class="dd"><button class="btn" data-t="${k}" aria-haspopup="true" title="${esc(fullTitle(Q[f.q]||{id:f.q}))}">${esc(f.q)}${bcolLabel(String(k))}</button></span><button class="rx" data-rx="${k}" aria-label="Bỏ lọc ${esc(f.q)}">×</button></span>`).join('')+(S.filters.length>1?'<button class="link" id="clrF2" style="flex:none">Bỏ tất cả</button>':'')}
+  else S.filters.forEach((f,k)=>{const b=document.querySelector(`#bchips [data-t="${k}"]`);if(b){b.textContent=f.q+bcolLabel(String(k));b.closest('.bchip').classList.toggle('unset',!f.codes.size)}});
   if($('#clrF2'))$('#clrF2').onclick=()=>{S.filters=[];render()};
   document.querySelectorAll('#view button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
   $('#sigsw').classList.toggle('on',S.sig);$('#sigsw').setAttribute('aria-checked',S.sig);
@@ -614,7 +636,7 @@ function render(){
   const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.filter(f=>f.codes.size).map(f=>{const q=Q[f.q];return '; lọc '+f.q+' = '+q.codes.filter(([c])=>f.codes.has(c)).map(x=>x[1]).join(', ')}).join('')}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
   if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, chỉ so giữa 4 công ty trong cùng một nhóm, không gồm các cột TOTAL. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
-  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt). Khi đang lọc theo đáp án, số quý trước được ẩn vì không cùng nhóm người để so. Có số quý trước cho mọi cột của kiểu chia giống report.`);
+  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt). Khi lọc 1 đáp án ở S2, S9 hoặc S10, số quý trước lấy đúng nhóm tương ứng; ô nào report ${PREV.wave} không có số thì để trống.${prevOther().length?` Report ${PREV.wave} không chia theo ${prevOther().join(', ')}, nên số quý trước ở đây là số chưa lọc theo câu này.`:''}`);
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
   $('#content').innerHTML=h;
@@ -657,14 +679,14 @@ function openBcol(t,btn,p){
       l.items.map(([v,tt])=>`<label><input type="checkbox" value="${esc(v)}" ${sel.has(String(v))?'checked':''}><span>${esc(tt)}</span></label>`).join('')+'</div>'}).join('');
   const apply=g=>{const k=g.dataset.k,l=L.find(x=>x.k===k),all=l.items.map(x=>String(x[0]));let v=[...g.querySelectorAll('input:checked')].map(x=>x.value);
     if(!v.length&&t==='STD'){v=all;g.querySelectorAll('input').forEach(x=>x.checked=true);toast('Cần giữ ít nhất 1 cột')}
-    bcolSet(t,k,v,all);render();
-    const nb=document.querySelector(`[data-t="${t}"]`);if(nb){openBcol(t,nb,nb.nextElementSibling)}};
+    bcolSet(t,k,v,all);render()};
   p.querySelectorAll('.ddg').forEach(g=>{g.querySelectorAll('input').forEach(x=>x.onchange=()=>apply(g));
     g.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const on=b.dataset.a==='all';g.querySelectorAll('input').forEach((x,i)=>x.checked=on||(t==='STD'&&i===0));apply(g)})});
   p.onclick=ev=>ev.stopPropagation();
-  p.hidden=false;btn.setAttribute('aria-expanded','true');
+  p.dataset.t=t;p.hidden=false;btn.setAttribute('aria-expanded','true');
+  const r=btn.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(12,Math.min(r.left,innerWidth-p.offsetWidth-16))+'px';
 }
-function closeBcol(){document.querySelectorAll('.ddp').forEach(p=>{if(!p.hidden){p.hidden=true;const b=p.previousElementSibling;if(b)b.setAttribute('aria-expanded','false')}})}
+function closeBcol(){const p=$('#ddp');if(p&&!p.hidden){p.hidden=true;document.querySelectorAll('[data-t][aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'))}}
 function openFilter(){
   const opts=D.questions.filter(q=>q.kind==='cat');
   $('#fq').innerHTML=opts.map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
