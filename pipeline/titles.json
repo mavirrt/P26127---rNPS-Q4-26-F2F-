@@ -1,0 +1,20 @@
+{
+  "_ghi_chu": "Điền tiêu đề câu hỏi (nguyên văn bảng hỏi) cho từng câu/topic. Để trống thì dashboard hiện mã biến. Sửa xong commit, lần cập nhật kế tiếp sẽ áp dụng.",
+  "Q_4": "Đồng ý tham gia khảo sát",
+  "S1": "Giới tính",
+  "S2": "Thành phố",
+  "S3": "Năm sinh",
+  "S3a": "Nhóm tuổi",
+  "S4": "", "S5": "", "S6": "", "S7": "", "S8": "", "S9": "", "S10": "",
+  "S11": "", "S11A": "", "S11B": "", "S12": "",
+  "Q1": "Mức độ sẵn sàng giới thiệu (NPS)",
+  "Q2a": "",
+  "Q3": "Mức độ hài lòng",
+  "Q4": "Mức độ đồng ý với các phát biểu",
+  "Q4 | T_Q4_1": "", "Q4 | T_Q4_2": "", "Q4 | T_Q4_3": "", "Q4 | T_Q4_4": "", "Q4 | T_Q4_5": "",
+  "Q4 | T_Q4_6": "", "Q4 | T_Q4_7": "", "Q4 | T_Q4_8": "", "Q4 | T_Q4_9": "", "Q4 | T_Q4_10": "",
+  "Q4 | T_Q4_11": "", "Q4 | T_Q4_12": "", "Q4 | T_Q4_13": "", "Q4 | T_Q4_14": "", "Q4 | T_Q4_15": "",
+  "Q4 | T_Q4_16": "", "Q4 | T_Q4_17": "",
+  "Q20a": "", "Q20a1": "", "Q20b": "", "Q20b1": "", "Q21": "", "Q21b": "", "Q22": "",
+  "Q40": "", "Q41": "Mức độ sẵn sàng giới thiệu (NPS)", "Q43": ""
+}
