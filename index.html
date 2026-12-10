@@ -319,7 +319,7 @@ async function unlock(pw,keep,silent){
 fetch('data.enc.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(async enc=>{
   ENC=enc;const saved=store.get();if(saved){await unlock(saved,false,true);if($('#lock').hidden)return}
   $('#lock').hidden=false;$('#lkPw').focus();
-}).catch(()=>{$('#lock').hidden=false;$('#lkForm').hidden=true;$('#lkErr').textContent='Chưa có dữ liệu. Dữ liệu sẽ có sau lần cập nhật kế tiếp.'});
+}).catch(()=>{$('#lock').hidden=false;$('#lkForm').hidden=true;$('#lkErr').textContent='Dữ liệu chưa được đưa lên trang. Quản trị viên cần thêm secret DASH_PASS và SHEET_ID trên GitHub rồi chạy "Cập nhật data dashboard" một lần.'});
 $('#lkForm').onsubmit=e=>{e.preventDefault();$('#lkErr').textContent='';unlock($('#lkPw').value,$('#lkKeep').checked,false)};
 $('#logout').onclick=()=>{store.clear();location.reload()};
 
