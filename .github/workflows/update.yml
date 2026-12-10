@@ -14,11 +14,11 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: '3.12', cache: pip, cache-dependency-path: pipeline/requirements.txt }
       - run: pip install -r pipeline/requirements.txt
-      - name: Kéo Google Sheet và dựng data.json
-        env: { SHEET_ID: '${{ secrets.SHEET_ID }}' }
+      - name: Kéo Google Sheet, dựng và mã hóa dữ liệu
+        env: { SHEET_ID: '${{ secrets.SHEET_ID }}', DASH_PASS: '${{ secrets.DASH_PASS }}' }
         run: bash pipeline/build.sh
       - name: Đẩy bản mới
         run: |
           git config user.name "data-bot"; git config user.email "data-bot@users.noreply.github.com"
-          git add data.json data.sha
+          git add -A data.enc.json data.sha data.json 2>/dev/null || git add -A data.enc.json data.sha
           git diff --cached --quiet || (git commit -m "Cập nhật data $(TZ=Asia/Ho_Chi_Minh date '+%H:%M %d/%m/%Y')" && git push)

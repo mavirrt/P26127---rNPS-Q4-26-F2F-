@@ -2,6 +2,7 @@
 # Google Sheet (Data_Label, Data_Code) -> data.json ở gốc repo. Chỉ ghi lại khi dữ liệu đổi.
 set -euo pipefail
 : "${SHEET_ID:?Thiếu SHEET_ID (GitHub secret)}"
+: "${DASH_PASS:?Thiếu DASH_PASS (GitHub secret: mật khẩu xem dashboard)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(dirname "$HERE")"
 W="$(mktemp -d)"; cd "$W"
 SID=$(printf '%s' "$SHEET_ID" | tr -d '[:space:]' | sed -E 's#.*/spreadsheets/d/([^/?#]+).*#\1#')
@@ -20,4 +21,5 @@ NEW=$( { python3 -c "import json,hashlib;d=json.load(open('data.json'));d.pop('u
 OLD=$(cat "$ROOT/data.sha" 2>/dev/null || true)
 if [ "$NEW" = "$OLD" ]; then echo "Không có thay đổi"; exit 0; fi
 echo "$NEW" > "$ROOT/data.sha"
-cp data.json "$ROOT/data.json"
+python3 "$HERE/encrypt.py" data.json "$ROOT/data.enc.json"
+rm -f "$ROOT/data.json"
