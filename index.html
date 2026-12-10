@@ -113,6 +113,26 @@ select{padding:6px 30px 6px 11px;border:1px solid var(--rule-2);border-radius:8p
 .hb .tr i{display:block;height:100%;background:var(--navy);border-radius:6px}
 .hb .v{text-align:right;font-weight:600;white-space:nowrap}
 .hb .v .dv{display:block;font-size:11.5px;font-weight:600;line-height:1.1}
+.gbig{text-align:center}
+.gbig h3{text-align:left}
+.gval{margin-top:-6px}
+.gval b{display:block;font-size:52px;font-weight:600;line-height:1;letter-spacing:-1px}
+.gval span{display:block;margin-top:6px;color:var(--muted);font-size:14px}
+.gval em{font-style:normal;font-weight:600}
+.zones{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:16px;font-size:12px;color:var(--muted)}
+.zones i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.gpanel{padding:20px 24px;margin-bottom:18px}
+.gpanel h3{font-size:14px;font-weight:600;margin:0 0 6px}
+.gpanel h3 small{font-weight:400;color:var(--faint);margin-left:8px}
+.gwrap{display:flex;flex-wrap:wrap;gap:18px 32px;margin-top:14px}
+.ggrp{flex:none}
+.ggn{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px}
+.ggrid{display:flex;gap:10px;flex-wrap:wrap}
+.gcard{width:150px}
+.gcard{border:1px solid var(--rule);border-radius:10px;padding:10px 10px 12px;text-align:center}
+.gcard .gl{font-size:13px;font-weight:600;margin-bottom:4px;min-height:18px}
+.gcard .gv{font-size:24px;font-weight:600;line-height:1;margin-top:2px}
+.gcard .gs{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.35}
 .ovn{margin:12px 0 0;font-size:12.5px;color:var(--faint)}
 .hb .l small{color:var(--faint)}
 .big{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
@@ -418,6 +438,46 @@ const bandColor=(v,nps)=>v>=9?'var(--pro)':v>=7?'var(--pas)':'var(--det)';
 
 function scaleVals(q,idx){const v=[];for(let i=0;i<N;i++)if(idx[i]&&answered(q,i)){const c=Array.isArray(q.data[i])?q.data[i][0]:q.data[i];const x=q.scale[c];if(x!==undefined)v.push(x)}return v}
 
+
+// Đồng hồ NPS (-100..100): vùng <0 đỏ, 0–30 cam, 30–70 xanh lá nhạt, 70–100 xanh lá đậm
+const ZONES=[[-100,0,'#CF4A3F','Cần cải thiện (dưới 0)'],[0,30,'#E8A33D','Khá (0–30)'],[30,70,'#8DBE4A','Tốt (30–70)'],[70,100,'#1F8A5B','Xuất sắc (70–100)']];
+function gauge(v,pv,big){
+  const W=big?320:150,cx=W/2,r=W*0.40,sw=big?24:15,cy=r+sw/2+(big?22:6),H=cy+(big?26:8);
+  const ang=x=>Math.PI*(1-(Math.max(-100,Math.min(100,x))+100)/200);
+  const pt=(a,rr)=>[(cx+rr*Math.cos(a)).toFixed(2),(cy-rr*Math.sin(a)).toFixed(2)];
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;margin:0 auto" role="img" aria-label="NPS ${isFinite(v)?Math.round(v):'không có'}">`;
+  ZONES.forEach(([a,b,c],k)=>{const [x0,y0]=pt(ang(a+(k?0.8:0)),r),[x1,y1]=pt(ang(b-(k<3?0.8:0)),r);g+=`<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" stroke="${c}" stroke-width="${sw}" fill="none"/>`});
+  if(big){g+=`<text x="${cx-r}" y="${cy+22}" font-size="12" fill="#8C96A6" text-anchor="middle">−100</text><text x="${cx+r}" y="${cy+22}" font-size="12" fill="#8C96A6" text-anchor="middle">100</text><text x="${cx}" y="${cy-r-sw/2-8}" font-size="12" fill="#8C96A6" text-anchor="middle">0</text>`}
+  if(isFinite(pv)){const a=ang(pv),[x0,y0]=pt(a,r-sw/2-2),[x1,y1]=pt(a,r+sw/2+(big?8:5));g+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#142033" stroke-width="${big?3:2}" stroke-dasharray="${big?'4 2':'3 2'}"><title>${PREV.wave}: ${pv}</title></line>`;
+    if(big){const [lx,ly]=pt(a,r+sw/2+20);g+=`<text x="${lx}" y="${ly}" font-size="11.5" fill="#5D687A" text-anchor="middle">${PREV.wave}</text>`}}
+  if(isFinite(v)){const a=ang(v),L=r-(big?14:8),[tx,ty]=pt(a,L),w=big?6:4,[bx1,by1]=pt(a+Math.PI/2,w),[bx2,by2]=pt(a-Math.PI/2,w);
+    g+=`<polygon points="${tx},${ty} ${bx1},${by1} ${bx2},${by2}" fill="#142033"/><circle cx="${cx}" cy="${cy}" r="${big?10:6}" fill="#142033"/><circle cx="${cx}" cy="${cy}" r="${big?4:2.5}" fill="#fff"/>`}
+  return g+'</svg>';
+}
+function npsOf(q,idx){const w=scaleVals(q,idx),m=w.length;return{n:m,v:m?(w.filter(x=>x>=9).length-w.filter(x=>x<=6).length)/m*100:NaN,pr:m?w.filter(x=>x>=9).length/m:0,pa:m?w.filter(x=>x>=7&&x<=8).length/m:0,de:m?w.filter(x=>x<=6).length/m:0}}
+function npsOverview(q,cols){
+  const T=cols[0],t=npsOf(q,T.idx),cur=Math.round(t.v),pv=prevNps(q,T);
+  const v=scaleVals(q,T.idx),n=v.length,cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);const mx=Math.max(1,...Object.values(cnt));
+  let hist='<div class="hist">';for(let s=0;s<=10;s++){const c=cnt[s]||0;hist+=`<div class="b"><span class="bv">${n?P(c/n):'0%'}</span><div class="bar" style="height:${(c/mx*100).toFixed(1)}%;background:${bandColor(s)}"></div><span class="bx">${s}</span></div>`}hist+='</div>';
+  let h=`<div class="panel ov"><div class="gbig"><h3>NPS<small>Total, n=${num(t.n)}</small></h3>${gauge(t.v,pv,true)}
+    <div class="gval"><b>${isFinite(t.v)?cur:'–'}</b>${isFinite(pv)?`<span>${PREV.wave}: ${pv} <em>${DIFF(cur-pv)}</em></span>`:''}</div>
+    <div class="zones">${ZONES.map(z=>`<span><i style="background:${z[2]}"></i>${z[3]}</span>`).join('')}</div></div>
+    <div><h3>Phân bố điểm<small>Total</small></h3>${hist}
+    <div class="band"><i style="width:${t.pr*100}%;background:var(--pro)"></i><i style="width:${t.pa*100}%;background:var(--pas)"></i><i style="width:${t.de*100}%;background:var(--det)"></i></div>
+    <div class="legend"><span><i style="background:var(--pro)"></i>Promoter (9–10) <b>${P(t.pr)}</b></span><span><i style="background:var(--pas)"></i>Passive (7–8) <b>${P(t.pa)}</b></span><span><i style="background:var(--det)"></i>Detractor (0–6) <b>${P(t.de)}</b></span></div></div></div>`;
+  const sub=cols.slice(1).filter(c=>!c.sub||S.banner!=='STD');
+  if(sub.length){
+    const grp={};sub.forEach(c=>{(grp[c.gname]=grp[c.gname]||[]).push(c)});
+    h+=`<div class="panel gpanel"><h3>NPS theo ${esc(bannerName())}${PREV[q.id]?`<small>vạch đứt trên đồng hồ = ${PREV.wave}</small>`:''}</h3>`;
+    h+='<div class="gwrap">';
+    Object.entries(grp).forEach(([gn,cs])=>{
+      h+=`<div class="ggrp"><div class="ggn">${esc(gn)}</div><div class="ggrid">`+cs.map(c=>{const r=npsOf(q,c.idx),p0=prevNps(q,c),cv=Math.round(r.v);
+        return `<div class="gcard"><div class="gl">${esc(c.name)}</div>${gauge(r.v,p0,false)}<div class="gv">${isFinite(r.v)?cv:'–'}</div><div class="gs">n=${num(r.n)}${isFinite(p0)&&isFinite(r.v)?` · ${PREV.wave}: ${p0} ${DIFF(cv-p0)}`:''}</div></div>`}).join('')+`</div></div>`;
+    });
+    h+='</div></div>';
+  }
+  return h;
+}
 function overview(q,cols,rows,isSum,g){
   const T=cols[0];
   if(isSum){
@@ -433,6 +493,7 @@ function overview(q,cols,rows,isSum,g){
     return `<div class="panel ov" style="grid-template-columns:1fr"><div><div class="big"><b>${FN(st.mean)}</b><span>trung bình, trên ${num(st.n)} người trả lời</span></div>
       <div class="kv" style="max-width:420px"><span>Trung vị</span><b>${FN(st.med)}</b><span>Thấp nhất</span><b>${FN(st.min)}</b><span>Cao nhất</span><b>${FN(st.max)}</b></div></div></div>`;
   }
+  if(q.scale&&q.nps)return npsOverview(q,cols);
   if(q.scale){
     const v=scaleVals(q,T.idx),n=v.length,lo=q.scale_min;
     const cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);
