@@ -107,11 +107,13 @@ select{padding:6px 30px 6px 11px;border:1px solid var(--rule-2);border-radius:8p
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .legend b{color:var(--ink);font-weight:600}
 /* horizontal bars */
-.hb{display:grid;grid-template-columns:minmax(120px,40%) 1fr 52px;gap:8px 12px;align-items:center;font-size:13.5px}
+.hb{display:grid;grid-template-columns:minmax(120px,40%) 1fr 56px;gap:8px 12px;align-items:center;font-size:13.5px}
 .hb .l{color:var(--ink);line-height:1.35}
 .hb .tr{height:12px;background:var(--paper);border-radius:6px;overflow:hidden}
 .hb .tr i{display:block;height:100%;background:var(--navy);border-radius:6px}
-.hb .v{text-align:right;font-weight:600}
+.hb .v{text-align:right;font-weight:600;white-space:nowrap}
+.hb .v .dv{display:block;font-size:11.5px;font-weight:600;line-height:1.1}
+.ovn{margin:12px 0 0;font-size:12.5px;color:var(--faint)}
 .hb .l small{color:var(--faint)}
 .big{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
 .big b{font-size:44px;font-weight:600;line-height:1;letter-spacing:-.5px}
@@ -296,22 +298,29 @@ function mask(){
 function bannerGroups(){
   if(S.banner==='STD'&&Q.S2&&Q.S9){
     const city=Q.S2,br=Q.S9;const sc=l=>({'Hồ Chí Minh':'HCM','Hà Nội':'HN'}[l]||l);
-    const g=[{name:'Thành phố',cols:city.codes.map(([c,l])=>({name:sc(l),t:i=>has(city,i,c)}))},
-             {name:'Công ty khảo sát',cols:br.codes.map(([c,l])=>({name:l,t:i=>has(br,i,c)}))}];
-    br.codes.forEach(([bc,bl])=>g.push({name:bl,cols:[{name:'Tổng',sub:true,t:i=>has(br,i,bc)},...city.codes.map(([cc,cl])=>({name:sc(cl),t:i=>has(br,i,bc)&&has(city,i,cc)}))]}));
+    const g=[{name:'Thành phố',cols:city.codes.map(([c,l])=>({name:sc(l),key:'S2:'+c,t:i=>has(city,i,c)}))},
+             {name:'Công ty khảo sát',cols:br.codes.map(([c,l])=>({name:l,key:'S9:'+c,t:i=>has(br,i,c)}))}];
+    br.codes.forEach(([bc,bl])=>g.push({name:bl,cols:[{name:'Tổng',sub:true,key:'S9:'+bc,t:i=>has(br,i,bc)},...city.codes.map(([cc,cl])=>({name:sc(cl),key:'S9:'+bc+'|S2:'+cc,t:i=>has(br,i,bc)&&has(city,i,cc)}))]}));
     return g;
   }
   const bq=Q[S.banner];
-  return bq?[{name:fullTitle(bq),cols:bq.codes.map(([c,l])=>({name:l,t:i=>has(bq,i,c)}))}]:[];
+  return bq?[{name:fullTitle(bq),cols:bq.codes.map(([c,l])=>({name:l,key:bq.id+':'+c,t:i=>has(bq,i,c)}))}]:[];
 }
 function bannerName(){return S.banner==='STD'?'thành phố và từng công ty':Q[S.banner]?short(Q[S.banner]):''}
 function columns(m){
-  const cols=[{name:'Total',idx:m,grp:0,gname:''}];let L=0;
+  const cols=[{name:'Total',idx:m,grp:0,gname:'',key:'T'}];let L=0;
   bannerGroups().forEach((g,gi)=>g.cols.forEach((c,k)=>{const x=new Uint8Array(N);for(let i=0;i<N;i++)if(m[i]&&c.t(i))x[i]=1;
-    cols.push({name:c.name,idx:x,grp:gi+1,gname:g.name,sub:!!c.sub,first:k===0,letter:c.sub?'':LET[L++]||'?'})}));
+    cols.push({name:c.name,key:c.key,idx:x,grp:gi+1,gname:g.name,sub:!!c.sub,first:k===0,letter:c.sub?'':LET[L++]||'?'})}));
   cols[0].letter='';
   return cols;
 }
+// NPS quý trước (report Q2'26, N=2.472). Khóa: T = Total, S2:x = thành phố, S9:x = công ty, S10:x = sản phẩm
+const PREV={wave:"Q2'26",Q1:{T:54,'S2:1':45,'S2:2':62,'S9:1':43,'S9:2':63,'S9:3':57,'S9:4':60,
+  'S9:1|S2:1':29,'S9:1|S2:2':57,'S9:2|S2:1':54,'S9:2|S2:2':71,'S9:3|S2:1':52,'S9:3|S2:2':61,'S9:4|S2:1':58,'S9:4|S2:2':62,
+  'S10:1':53,'S10:2':55,'S10:3':60,'S10:4':44}};
+const prevNps=(q,c)=>{const t=PREV[q.id];return t&&c.key in t?t[c.key]:NaN};
+const F0=x=>isFinite(x)?Math.round(x).toLocaleString('vi'):'–';
+const DIFF=x=>!isFinite(x)?'–':x>0?`<span style="color:var(--pro)">+${x}</span>`:x<0?`<span style="color:var(--det)">−${-x}</span>`:'0';
 const testable=(cols,a,b)=>a!==b&&cols[a].grp>0&&cols[a].grp===cols[b].grp&&!cols[a].sub&&!cols[b].sub;
 // sig test giữa các cột banner (z, deff 1.5, n-1 cho tỷ lệ; bỏ qua n<2 và ô count = 0)
 function sigProp(cells,cols){
@@ -365,7 +374,11 @@ function tabCat(q,cols){
       const P=cntV(rng(9,10)),Pa=cntV(rng(7,8)),De=cntV(rng(0,6));
       rows.push({type:'net',label:'Passive (7–8)',cells:Pa});
       rows.push({type:'net',label:'Detractor (0–6)',cells:De});
-      rows.push({type:'mean',label:'NPS (% Promoter − % Detractor)',vals:cols.map((c,j)=>base[j]?(P[j].k-De[j].k)/base[j]*100:NaN),fmt:x=>isFinite(x)?(Math.round(x*10)/10).toLocaleString('vi'):'–'});
+      const npsV=cols.map((c,j)=>base[j]?(P[j].k-De[j].k)/base[j]*100:NaN);
+      rows.push({type:'mean',label:'NPS (% Promoter − % Detractor)',vals:npsV,fmt:F0});
+      if(PREV[q.id]){const pv=cols.map(c=>prevNps(q,c));
+        rows.push({type:'mean',label:`NPS quý trước (${PREV.wave})`,vals:pv,fmt:F0});
+        rows.push({type:'mean',label:`Thay đổi so với ${PREV.wave}`,vals:npsV.map((v,j)=>isFinite(v)&&isFinite(pv[j])?Math.round(v)-pv[j]:NaN),fmt:DIFF});}
     } else rows.push({type:'net',label:`Bottom Box (${lo}–6)`,cells:cntV(rng(lo,6))});
     const st=cols.map(c=>{const v=[];for(let i=0;i<N;i++)if(c.idx[i]&&answered(q,i)){const x=q.scale[Array.isArray(q.data[i])?q.data[i][0]:q.data[i]];if(x!==undefined)v.push(x)}return stats(v)});
     rows.push({type:'mean',label:'Mean score'+(q.codes.some(([c])=>q.scale[c]===undefined)?' (không gồm Không biết)':''),vals:st.map(s=>s.mean),fmt:f2,sig:sigMean(st,cols)});
@@ -429,14 +442,14 @@ function overview(q,cols,rows,isSum,g){
     const mean=n?v.reduce((a,b)=>a+b,0)/n:NaN;
     const names=q.nps?['Promoter (9–10)','Passive (7–8)','Detractor (0–6)']:['Cao (9–10)','Khá (7–8)',`Thấp (${lo}–6)`];
     let right;
-    if(q.nps){right=`<div class="big"><b>${F1((pr-de)*100)}</b><span>NPS</span></div>`}
+    if(q.nps){const cur=Math.round((pr-de)*100),pv=prevNps(q,T);right=`<div class="big"><b>${cur}</b><span>NPS${isFinite(pv)?` · ${PREV.wave}: ${pv} (${DIFF(cur-pv)})`:''}</span></div>`}
     else right=`<div class="big"><b>${F2(mean)}</b><span>điểm trung bình</span></div>`;
     right+=`<div class="band"><i style="width:${pr*100}%;background:var(--pro)"></i><i style="width:${pa*100}%;background:var(--pas)"></i><i style="width:${de*100}%;background:var(--det)"></i></div>
       <div class="legend"><span><i style="background:var(--pro)"></i>${names[0]} <b>${P(pr)}</b></span><span><i style="background:var(--pas)"></i>${names[1]} <b>${P(pa)}</b></span><span><i style="background:var(--det)"></i>${names[2]} <b>${P(de)}</b></span></div>`;
     if(cols.length>2){
-      const per=cols.slice(1).filter(c=>!c.sub).map(c=>{const w=scaleVals(q,c.idx),m=w.length;return{l:(S.banner!=='STD'||c.gname==='Thành phố'||c.gname==='Công ty khảo sát'?'':c.gname+', ')+c.name,n:m,val:q.nps?(m?(w.filter(x=>x>=9).length-w.filter(x=>x<=6).length)/m*100:NaN):(m?w.reduce((a,b)=>a+b,0)/m:NaN)}});
+      const per=cols.slice(1).filter(c=>!c.sub).map(c=>{const w=scaleVals(q,c.idx),m=w.length;return{pv:prevNps(q,c),l:(S.banner!=='STD'||c.gname==='Thành phố'||c.gname==='Công ty khảo sát'?'':c.gname+', ')+c.name,n:m,val:q.nps?(m?(w.filter(x=>x>=9).length-w.filter(x=>x<=6).length)/m*100:NaN):(m?w.reduce((a,b)=>a+b,0)/m:NaN)}});
       const mxv=Math.max(...per.map(p=>Math.abs(p.val)||0),1);
-      right+=`<h3 style="margin-top:22px">${q.nps?'NPS':'Điểm trung bình'} theo ${esc(bannerName())}</h3><div class="hb">${per.map(p=>`<span class="l">${esc(p.l)} <small>n=${num(p.n)}</small></span><div class="tr"><i style="width:${(Math.max(p.val,0)/(q.nps?100:10)*100||0).toFixed(1)}%"></i></div><div class="v">${q.nps?F1(p.val):F2(p.val)}</div>`).join('')}</div>`;
+      right+=`<h3 style="margin-top:22px">${q.nps?'NPS':'Điểm trung bình'} theo ${esc(bannerName())}</h3><div class="hb">${per.map(p=>`<span class="l">${esc(p.l)} <small>n=${num(p.n)}</small></span><div class="tr"><i style="width:${(Math.max(p.val,0)/(q.nps?100:10)*100||0).toFixed(1)}%"></i></div><div class="v">${q.nps?F0(p.val):F2(p.val)}${q.nps&&isFinite(p.pv)?`<small class="dv">${DIFF(Math.round(p.val)-p.pv)}</small>`:''}</div>`).join('')}</div>${q.nps&&PREV[q.id]?`<p class="ovn">Số nhỏ cạnh NPS: thay đổi so với ${PREV.wave}.</p>`:''}`;
     } else right+=`<div class="kv">${q.nps?`<span>Điểm trung bình</span><b>${F2(mean)}</b>`:''}<span>Số người có điểm</span><b>${num(n)}</b></div>`;
     return `<div class="panel ov"><div><h3>Phân bố điểm<small>Total, n=${num(n)}</small></h3>${hist}</div><div>${right}</div></div>`;
   }
@@ -481,7 +494,7 @@ function render(){
   if(isSum){const bn=cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])));h+=`<tr class="base"><td class="rowh">Base (mục lớn nhất)</td>${bn.map((v,j)=>`<td class="n ${j===0?'tot':''} ${cols[j].first?'c1':''}">${num(v)}</td>`).join('')}</tr>`}
   const fq=S.filters.find(f=>f.q===q.id);
   rows.forEach(r=>{
-    const key=/NPS|Mean/.test(r.label)&&r.type==='mean';
+    const key=/^(NPS \(|Mean)/.test(r.label)&&r.type==='mean';
     const cls=(key?'key':r.type==='net'||r.type==='mean'?'net':r.type)+(r.sep?' sep':'');
     let lab;
     if(isSum)lab=`<a class="go" data-q="${esc(r.qid)}">${esc(r.label)}</a>`;
@@ -504,6 +517,7 @@ function render(){
   const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.length?', có bộ lọc đáp án':''}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
   if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, không gồm Total và cột Tổng của từng công ty. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
+  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt), cố định, không đổi theo bộ lọc. Có số quý trước cho Total, thành phố, công ty, công ty × thành phố và sản phẩm (S10).`);
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
   $('#content').innerHTML=h;
@@ -514,7 +528,7 @@ function render(){
     if(isSum)out.push(['Base (max)',...cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])))]);
     rows.forEach(r=>{
       if(r.type==='base'){out.push(['Base',...r.vals]);return}
-      if(r.vals){out.push([r.label,...r.vals.map(v=>isFinite(v)?Math.round(v*100)/100:'')]);if(S.sig&&r.sig&&r.sig.some(Boolean))out.push(['  sig',...r.sig]);return}
+      if(r.vals){out.push([r.label,...r.vals.map(v=>isFinite(v)?(r.fmt===F0||r.fmt===DIFF?Math.round(v):Math.round(v*100)/100):'')]);if(S.sig&&r.sig&&r.sig.some(Boolean))out.push(['  sig',...r.sig]);return}
       if(showC)out.push([r.label+(showP?' (số phiếu)':''),...r.cells.map(x=>x.k)]);
       if(showP)out.push([r.label+(showC?' (%)':''),...r.cells.map(x=>x.n?Math.round(x.k/x.n*1000)/10+'%':'0%')]);
       if(S.sig&&r.sig&&r.sig.some(Boolean))out.push(['  sig',...r.sig]);
