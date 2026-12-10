@@ -299,7 +299,7 @@ function _bc(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)
 function pT2(t,df){const x=df/(df+t*t),a=df/2,b=.5;if(x>=1)return 1;const bt=Math.exp(_lg(a+b)-_lg(a)-_lg(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*_bc(a,b,x)/a:1-bt*_bc(b,a,1-x)/b} // = TDIST(t,df,2)
 const isSig=(t,df)=>isFinite(t)&&pT2(t,df)<=SIG_ALPHA;
 let D,Q={},N=0,sumMetric='mean';
-const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],bsel:{},view:'both',sig:true,cur:null};
+const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],bsel:{},view:'both',sig:true,cur:null,custom:null};
 const num=x=>Number(x).toLocaleString('vi');
 
 // ---------- Mật khẩu: dữ liệu được mã hóa AES-GCM, chỉ giải được khi nhập đúng mật khẩu
@@ -331,7 +331,7 @@ $('#logout').onclick=()=>{store.clear();location.reload()};
 function init(d){
   D=d;N=d.n;d.questions.forEach(q=>Q[q.id]=q);
   $('#upd').textContent='Dữ liệu lúc '+d.updated;
-  try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.bsel=h.bs||{};S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
+  try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.bsel=h.bs||{};S.custom=h.cu||null;S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
   if(!location.hash.slice(1)&&d.cfg&&d.cfg.default_status)S.status=new Set(d.cfg.default_status);
   if(!S.cur||!(Q[S.cur]||S.cur.startsWith('SUM:')))S.cur=(d.cfg&&Q[d.cfg.default_question])?d.cfg.default_question:d.questions[0].id;
   buildSide();buildStatus();
@@ -397,7 +397,12 @@ function mask(){
 // STD = giống report: TOTAL | HCMC | HANOI | CD | TW | CL | CC, mỗi nhóm = TOTAL + 4 công ty (S9)
 // Cột cố định lấy từ config.banner: mỗi nhóm = TOTAL (không q) hoặc một code (q, code); trong nhóm = TOTAL + các code của col_q
 const CFG=()=>(D&&D.cfg)||{};
-const BAN=()=>{const B=CFG().banner;return B&&Q[B.col_q]?B:null};
+const BAN=()=>{
+  const cu=S.custom;
+  if(cu&&Q[cu.c]){const gq=cu.g&&Q[cu.g],groups=[{name:'TOTAL'}];if(gq)gq.codes.forEach(([c,l])=>groups.push({name:l,q:gq.id,code:c}));
+    return{label:'Tùy chỉnh · '+(gq?gq.id+' × ':'')+cu.c,name:'tùy chỉnh',col_q:cu.c,col_title:short(Q[cu.c]),groups,custom:true}}
+  const B=CFG().banner;return B&&Q[B.col_q]?B:null};
+const bannerQs=()=>D.questions.filter(q=>q.kind==='cat'&&q.codes.length>=2&&q.codes.length<=12);
 function bannerGroups(){
   const B=BAN();if(!B)return[];
   const cq=Q[B.col_q],sel=S.bsel.STD||{};
@@ -620,8 +625,8 @@ function overview(q,cols,rows,isSum,g){
 }
 
 function render(){
-  location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),bs:S.bsel,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
-  const B_=BAN();$('#bcolBtn').closest('.grp').hidden=!B_;if(B_)$('#bcolBtn').textContent=(B_.label||'Cột cố định')+bcolLabel('STD');buildAddB();
+  location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),bs:S.bsel,cu:S.custom,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
+  const B_=BAN();$('#bcolBtn').closest('.grp').hidden=!bannerQs().length;$('#bcolBtn').textContent=B_?(B_.label||'Cột cố định')+bcolLabel('STD'):'Chọn header ▾';buildAddB();
   const sig=S.filters.map(f=>f.q).join('|');
   if(sig!==window._chipSig){window._chipSig=sig;$('#bchips').innerHTML=S.filters.map((f,k)=>`<span class="bchip ${f.codes.size?'':'unset'}"><span class="dd"><button class="btn" data-t="${k}" aria-haspopup="true" title="${esc(fullTitle(Q[f.q]||{id:f.q}))}">${esc(f.q)}${bcolLabel(String(k))}</button></span><button class="rx" data-rx="${k}" aria-label="Bỏ lọc ${esc(f.q)}">×</button></span>`).join('')+(S.filters.length>1?'<button class="link" id="clrF2" style="flex:none">Bỏ tất cả</button>':'')}
   else S.filters.forEach((f,k)=>{const b=document.querySelector(`#bchips [data-t="${k}"]`);if(b){b.textContent=f.q+bcolLabel(String(k));b.closest('.bchip').classList.toggle('unset',!f.codes.size)}});
@@ -718,9 +723,25 @@ function bcolLabel(t){
   const parts=L.map(l=>{const sel=bcolGet(t,l.k,l.items.map(x=>x[0]));return sel.length===l.items.length?null:`${sel.length}/${l.items.length}`}).filter(Boolean);
   return (parts.length?': '+parts.join(', '):'')+' ▾';
 }
+function modeHTML(){
+  const cu=S.custom,opts=bannerQs(),std=!!(CFG().banner),sel=(id,v,none)=>`<select id="${id}" style="width:100%;margin:2px 0 8px;padding:6px 8px;border:1px solid var(--rule-2);border-radius:8px;font:inherit;font-size:13px">${none?`<option value="" ${!v?'selected':''}>Chỉ TOTAL (không chia nhóm)</option>`:''}${opts.map(q=>`<option value="${esc(q.id)}" ${q.id===v?'selected':''}>${esc(q.id)}: ${esc(short(q))}</option>`).join('')}</select>`;
+  return `<div class="ddm" style="padding:2px 12px 8px;border-bottom:1px solid var(--rule-2);margin-bottom:6px"><div class="ddh" style="padding:4px 0"><b>Kiểu header</b></div>`+
+    (std?`<label><input type="radio" name="bm" value="std" ${cu?'':'checked'}><span>${esc((CFG().banner.label)||'Như report')}</span></label>`:'')+
+    `<label><input type="radio" name="bm" value="cu" ${cu?'checked':''}><span>Tùy chỉnh</span></label>`+
+    (cu?`<div style="font-size:12px;color:var(--mute,#667);margin-top:4px">Nhóm theo (hàng trên)</div>${sel('cuG',cu.g,true)}<div style="font-size:12px;color:var(--mute,#667)">Cột theo (hàng dưới)</div>${sel('cuC',cu.c,false)}`:'')+`</div>`}
+function bindMode(t,btn,p){
+  const redo=()=>{S.bsel={...S.bsel,STD:undefined};delete S.bsel.STD;render();openBcol(t,btn,p)};
+  p.querySelectorAll('input[name=bm]').forEach(x=>x.onchange=()=>{
+    if(x.value==='std')S.custom=null;
+    else{const B=CFG().banner||{};S.custom={g:Q.S2?'S2':'',c:B.col_q&&Q[B.col_q]?B.col_q:(bannerQs()[0]||{}).id}}
+    redo()});
+  const g=p.querySelector('#cuG'),c=p.querySelector('#cuC');
+  if(g)g.onchange=()=>{S.custom.g=g.value;redo()};
+  if(c)c.onchange=()=>{S.custom.c=c.value;redo()};
+}
 function openBcol(t,btn,p){
-  const L=bcolLists(t);if(!L.length)return;
-  p.innerHTML=L.map(l=>{const all=l.items.map(x=>String(x[0])),sel=new Set(bcolGet(t,l.k,all));
+  const L=bcolLists(t);if(!L.length&&t!=='STD')return;
+  p.innerHTML=(t==='STD'?modeHTML():'')+L.map(l=>{const all=l.items.map(x=>String(x[0])),sel=new Set(bcolGet(t,l.k,all));
     return `<div class="ddg" data-k="${l.k}"><div class="ddh"><b>${l.title}</b><span><button class="link" data-a="all">Chọn hết</button><button class="link" data-a="none">Bỏ hết</button></span></div>`+
       l.items.map(([v,tt])=>`<label><input type="checkbox" value="${esc(v)}" ${sel.has(String(v))?'checked':''}><span>${esc(tt)}</span></label>`).join('')+'</div>'}).join('');
   const apply=g=>{const k=g.dataset.k,l=L.find(x=>x.k===k),all=l.items.map(x=>String(x[0]));let v=[...g.querySelectorAll('input:checked')].map(x=>x.value);
@@ -728,6 +749,7 @@ function openBcol(t,btn,p){
     bcolSet(t,k,v,all);render()};
   p.querySelectorAll('.ddg').forEach(g=>{g.querySelectorAll('input').forEach(x=>x.onchange=()=>apply(g));
     g.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const on=b.dataset.a==='all';g.querySelectorAll('input').forEach((x,i)=>x.checked=on||(t==='STD'&&i===0));apply(g)})});
+  if(t==='STD')bindMode(t,btn,p);
   p.onclick=ev=>ev.stopPropagation();
   p.dataset.t=t;p.hidden=false;btn.setAttribute('aria-expanded','true');
   const r=btn.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(12,Math.min(r.left,innerWidth-p.offsetWidth-16))+'px';
