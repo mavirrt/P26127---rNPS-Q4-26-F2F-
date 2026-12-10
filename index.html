@@ -293,7 +293,11 @@ tr:hover .rf,.rf:focus-visible{opacity:1;border-color:var(--rule-2)}
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const SIG_Z=1.96*Math.sqrt(1.5);
+const SIG_DEFF=1.5, SIG_ALPHA=0.05; // như file Sigtests V13: deff nằm trong SE, p từ phân phối t hai phía, df = n1+n2-2
+function _lg(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const k of c)s+=k/++y;return -t+Math.log(2.5066282746310005*s/x)}
+function _bc(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-30)d=1e-30;d=1/d;let h=d;for(let m=1;m<=300;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;const de=d*c;h*=de;if(Math.abs(de-1)<3e-12)break}return h}
+function pT2(t,df){const x=df/(df+t*t),a=df/2,b=.5;if(x>=1)return 1;const bt=Math.exp(_lg(a+b)-_lg(a)-_lg(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*_bc(a,b,x)/a:1-bt*_bc(b,a,1-x)/b} // = TDIST(t,df,2)
+const isSig=(t,df)=>isFinite(t)&&pT2(t,df)<=SIG_ALPHA;
 let D,Q={},N=0,sumMetric='mean';
 const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],bsel:{},view:'both',sig:true,cur:null};
 const num=x=>Number(x).toLocaleString('vi');
@@ -438,7 +442,7 @@ const prevOther=()=>{const B=BAN()||{groups:[]};return S.filters.filter(f=>f.cod
 const F0=x=>isFinite(x)?Math.round(x).toLocaleString('vi'):'–';
 const DIFF=x=>!isFinite(x)?'–':x>0?`<span style="color:var(--pro)">+${x}</span>`:x<0?`<span style="color:var(--det)">−${-x}</span>`:'0';
 const testable=(cols,a,b)=>a!==b&&cols[a].grp>0&&cols[a].grp===cols[b].grp&&!cols[a].sub&&!cols[b].sub;
-// sig test giữa các cột banner (z, deff 1.5, n-1 cho tỷ lệ; bỏ qua n<2 và ô count = 0)
+// sig test giữa các cột banner theo Sigtests V13: t-test 2 mẫu độc lập, deff 1.5 trong SE, n-1 cho tỷ lệ; bỏ qua n<2 và ô count = 0
 function sigProp(cells,cols){
   const out=cells.map(()=> '');
   if(!S.sig)return out;
@@ -446,8 +450,8 @@ function sigProp(cells,cols){
     if(!testable(cols,a,b))continue;const A=cells[a],B=cells[b];
     if(A.n<2||B.n<2||A.k===0||B.k===0)continue;
     const p1=A.k/A.n,p2=B.k/B.n;if(p1<=p2)continue;
-    const se=Math.sqrt(p1*(1-p1)/(A.n-1)+p2*(1-p2)/(B.n-1));
-    if(se>0&&(p1-p2)/se>SIG_Z)out[a]+=cols[b].letter;
+    const se=Math.sqrt(SIG_DEFF*p1*(1-p1)/(A.n-1)+SIG_DEFF*p2*(1-p2)/(B.n-1));
+    if(se>0&&isSig((p1-p2)/se,A.n+B.n-2))out[a]+=cols[b].letter;
   }
   return out;
 }
@@ -457,8 +461,8 @@ function sigMean(st,cols){
   for(let a=1;a<cols.length;a++)for(let b=1;b<cols.length;b++){
     if(!testable(cols,a,b))continue;const A=st[a],B=st[b];
     if(A.n<2||B.n<2||A.mean<=B.mean)continue;
-    const se=Math.sqrt(A.sd*A.sd/A.n+B.sd*B.sd/B.n);
-    if(se>0&&(A.mean-B.mean)/se>SIG_Z)out[a]+=cols[b].letter;
+    const se=Math.sqrt(SIG_DEFF*(A.sd*A.sd/A.n+B.sd*B.sd/B.n));
+    if(se>0&&isSig((A.mean-B.mean)/se,A.n+B.n-2))out[a]+=cols[b].letter;
   }
   return out;
 }
@@ -677,7 +681,7 @@ function render(){
   h+='</tbody></table></div>';
   const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.filter(f=>f.codes.size).map(f=>{const q=Q[f.q];return '; lọc '+f.q+' = '+q.codes.filter(([c])=>f.codes.has(c)).map(x=>x[1]).join(', ')}).join('')}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
-  if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, chỉ so giữa 4 công ty trong cùng một nhóm, không gồm các cột TOTAL. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
+  if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (t-test hai phía, deff 1,5, theo Sigtests V13) giữa các cột trong cùng một nhóm, chỉ so giữa 4 công ty trong cùng một nhóm, không gồm các cột TOTAL. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
   if(q.nps&&PV(q))notes.push(`Điểm ${PW()} lấy từ report ${PW()}${(CFG().prev||{}).note?' ('+esc(CFG().prev.note)+')':''}. Khi lọc 1 đáp án ở câu dùng để chia cột, điểm ${PW()} lấy đúng nhóm tương ứng; ô nào report ${PW()} không có số thì để trống.${prevOther().length?` Report ${PW()} không chia theo ${prevOther().join(', ')}, nên số quý trước ở đây là số chưa lọc theo câu này.`:''}`);
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
