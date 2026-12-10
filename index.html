@@ -261,7 +261,7 @@ function init(d){
   try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.banner=h.b;S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
   if(!S.cur||!(Q[S.cur]||S.cur.startsWith('SUM:')))S.cur='Q1';
   buildSide();buildStatus();
-  $('#banner').innerHTML='<option value="">Không chia (chỉ Total)</option><option value="STD">Thành phố + từng công ty theo thành phố</option>'+D.questions.filter(q=>q.kind==='cat'&&!q.scale&&q.codes.length>=2&&q.codes.length<=12).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
+  $('#banner').innerHTML='<option value="">Không chia (chỉ Total)</option><option value="STD">Như report: TOTAL, HCMC, HANOI, CD, TW, CL, CC × công ty</option>'+D.questions.filter(q=>q.kind==='cat'&&!q.scale&&q.codes.length>=2&&q.codes.length<=12).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
   document.querySelectorAll('#view button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render()});
   const sw=$('#sigsw');sw.onclick=()=>{S.sig=!S.sig;render()};sw.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();sw.click()}};
   $('#banner').onchange=e=>{S.banner=e.target.value;render()};
@@ -315,29 +315,37 @@ function mask(){
   return m;
 }
 // Nhóm cột: STD = Thành phố | Công ty khảo sát | từng công ty × (Tổng, thành phố)
+// STD = giống report: TOTAL | HCMC | HANOI | CD | TW | CL | CC, mỗi nhóm = TOTAL + 4 công ty (S9)
 function bannerGroups(){
-  if(S.banner==='STD'&&Q.S2&&Q.S9){
-    const city=Q.S2,br=Q.S9;const sc=l=>({'Hồ Chí Minh':'HCM','Hà Nội':'HN'}[l]||l);
-    const g=[{name:'Thành phố',cols:city.codes.map(([c,l])=>({name:sc(l),key:'S2:'+c,t:i=>has(city,i,c)}))},
-             {name:'Công ty khảo sát',cols:br.codes.map(([c,l])=>({name:l,key:'S9:'+c,t:i=>has(br,i,c)}))}];
-    br.codes.forEach(([bc,bl])=>g.push({name:bl,cols:[{name:'Tổng',sub:true,key:'S9:'+bc,t:i=>has(br,i,bc)},...city.codes.map(([cc,cl])=>({name:sc(cl),key:'S9:'+bc+'|S2:'+cc,t:i=>has(br,i,bc)&&has(city,i,cc)}))]}));
+  if(S.banner==='STD'&&Q.S2&&Q.S9&&Q.S10){
+    const city=Q.S2,br=Q.S9,pr=Q.S10;
+    const brands=(key0,t0)=>br.codes.map(([c,l])=>({name:l,key:(key0?key0+'|':'')+'S9:'+c,t:i=>t0(i)&&has(br,i,c)}));
+    const kfix=k=>k.replace(/^(S2:\d)\|(S9:\d)$/,'$2|$1'); // khóa thành phố × công ty theo dạng S9:x|S2:y
+    const g=[{name:'TOTAL',useTotal:true,cols:brands('',()=>true)}];
+    [[1,'HCMC'],[2,'HANOI']].forEach(([c,n])=>g.push({name:n,cols:[{name:'TOTAL',sub:true,key:'S2:'+c,t:i=>has(city,i,c)},...brands('S2:'+c,i=>has(city,i,c)).map(x=>({...x,key:kfix(x.key)}))]}));
+    [[3,'CD'],[4,'TW'],[2,'CL'],[1,'CC']].forEach(([c,n])=>g.push({name:n,cols:[{name:'TOTAL',sub:true,key:'S10:'+c,t:i=>has(pr,i,c)},...brands('S10:'+c,i=>has(pr,i,c))]}));
     return g;
   }
   const bq=Q[S.banner];
   return bq?[{name:fullTitle(bq),cols:bq.codes.map(([c,l])=>({name:l,key:bq.id+':'+c,t:i=>has(bq,i,c)}))}]:[];
 }
-function bannerName(){return S.banner==='STD'?'thành phố và từng công ty':Q[S.banner]?short(Q[S.banner]):''}
+function bannerName(){return S.banner==='STD'?'TOTAL, thành phố, sản phẩm × công ty':Q[S.banner]?short(Q[S.banner]):''}
 function columns(m){
-  const cols=[{name:'Total',idx:m,grp:0,gname:'',key:'T'}];let L=0;
-  bannerGroups().forEach((g,gi)=>g.cols.forEach((c,k)=>{const x=new Uint8Array(N);for(let i=0;i<N;i++)if(m[i]&&c.t(i))x[i]=1;
-    cols.push({name:c.name,key:c.key,idx:x,grp:gi+1,gname:g.name,sub:!!c.sub,first:k===0,letter:c.sub?'':LET[L++]||'?'})}));
-  cols[0].letter='';
+  const cols=[{name:'Total',idx:m,grp:0,gname:'',key:'T',letter:''}];
+  bannerGroups().forEach((g,gi)=>{let L=0;
+    if(g.useTotal)Object.assign(cols[0],{name:'TOTAL',grp:gi+1,gname:g.name,sub:true,first:true});
+    g.cols.forEach((c,k)=>{const x=new Uint8Array(N);for(let i=0;i<N;i++)if(m[i]&&c.t(i))x[i]=1;
+      cols.push({name:c.name,key:c.key,idx:x,grp:gi+1,gname:g.name,sub:!!c.sub,first:k===0&&!g.useTotal,letter:c.sub?'':LET[L++]||'?'})})});
   return cols;
 }
 // NPS quý trước (report Q2'26, N=2.472). Khóa: T = Total, S2:x = thành phố, S9:x = công ty, S10:x = sản phẩm
-const PREV={wave:"Q2'26",Q1:{T:54,'S2:1':45,'S2:2':62,'S9:1':43,'S9:2':63,'S9:3':57,'S9:4':60,
-  'S9:1|S2:1':29,'S9:1|S2:2':57,'S9:2|S2:1':54,'S9:2|S2:2':71,'S9:3|S2:1':52,'S9:3|S2:2':61,'S9:4|S2:1':58,'S9:4|S2:2':62,
-  'S10:1':53,'S10:2':55,'S10:3':60,'S10:4':44}};
+const PREV={wave:"Q2'26",Q1:{T:54,'S9:1':43,'S9:2':63,'S9:3':57,'S9:4':60,
+  'S2:1':45,'S9:1|S2:1':29,'S9:2|S2:1':54,'S9:3|S2:1':52,'S9:4|S2:1':58,
+  'S2:2':62,'S9:1|S2:2':57,'S9:2|S2:2':71,'S9:3|S2:2':61,'S9:4|S2:2':62,
+  'S10:3':60,'S10:3|S9:1':43,'S10:3|S9:2':67,'S10:3|S9:3':73,
+  'S10:4':44,'S10:4|S9:1':31,'S10:4|S9:2':57,'S10:4|S9:3':48,
+  'S10:2':55,'S10:2|S9:1':43,'S10:2|S9:2':63,'S10:2|S9:3':54,'S10:2|S9:4':60,
+  'S10:1':53,'S10:1|S9:1':58,'S10:1|S9:3':46}};
 const prevNps=(q,c)=>{const t=PREV[q.id];return t&&c.key in t?t[c.key]:NaN};
 const F0=x=>isFinite(x)?Math.round(x).toLocaleString('vi'):'–';
 const DIFF=x=>!isFinite(x)?'–':x>0?`<span style="color:var(--pro)">+${x}</span>`:x<0?`<span style="color:var(--det)">−${-x}</span>`:'0';
@@ -465,12 +473,12 @@ function npsOverview(q,cols){
     <div><h3>Phân bố điểm<small>Total</small></h3>${hist}
     <div class="band"><i style="width:${t.pr*100}%;background:var(--pro)"></i><i style="width:${t.pa*100}%;background:var(--pas)"></i><i style="width:${t.de*100}%;background:var(--det)"></i></div>
     <div class="legend"><span><i style="background:var(--pro)"></i>Promoter (9–10) <b>${P(t.pr)}</b></span><span><i style="background:var(--pas)"></i>Passive (7–8) <b>${P(t.pa)}</b></span><span><i style="background:var(--det)"></i>Detractor (0–6) <b>${P(t.de)}</b></span></div></div></div>`;
-  const sub=cols.slice(1).filter(c=>!c.sub||S.banner!=='STD');
+  const sub=cols.slice(1);
   if(sub.length){
     const grp={};sub.forEach(c=>{(grp[c.gname]=grp[c.gname]||[]).push(c)});
     h+=`<div class="panel gpanel"><h3>NPS theo ${esc(bannerName())}${PREV[q.id]?`<small>vạch đứt trên đồng hồ = ${PREV.wave}</small>`:''}</h3>`;
     h+='<div class="gwrap">';
-    Object.entries(grp).forEach(([gn,cs])=>{
+    Object.entries(grp).forEach(([gn,cs])=>{cs=cs.filter(c=>{for(let i=0;i<N;i++)if(c.idx[i]&&answered(q,i))return true;return false});if(!cs.length)return;
       h+=`<div class="ggrp"><div class="ggn">${esc(gn)}</div><div class="ggrid">`+cs.map(c=>{const r=npsOf(q,c.idx),p0=prevNps(q,c),cv=Math.round(r.v);
         return `<div class="gcard"><div class="gl">${esc(c.name)}</div>${gauge(r.v,p0,false)}<div class="gv">${isFinite(r.v)?cv:'–'}</div><div class="gs">n=${num(r.n)}${isFinite(p0)&&isFinite(r.v)?` · ${PREV.wave}: ${p0} ${DIFF(cv-p0)}`:''}</div></div>`}).join('')+`</div></div>`;
     });
@@ -550,7 +558,7 @@ function render(){
   h+=overview(q,cols,rows,isSum,g);
   // table
   h+=`<div class="panel tp"><div class="tp-h"><h3>Bảng số liệu${b?' theo '+esc(bannerName()):''}</h3><span class="sp"></span><button class="btn" id="cp">Copy sang Excel</button><button class="btn" id="csv">Tải CSV</button></div><div class="twrap"><table><thead>`;
-  if(b){h+=`<tr class="g"><th class="rowh"></th><th class="tot"></th>`;let k=1;while(k<cols.length){let e=k;while(e<cols.length&&cols[e].grp===cols[k].grp)e++;h+=`<th class="c1 gh" colspan="${e-k}">${esc(cols[k].gname)}</th>`;k=e}h+='</tr>'}
+  if(b){h+=`<tr class="g"><th class="rowh"></th>${cols[0].grp?'':'<th class="tot"></th>'}`;let k=cols[0].grp?0:1;while(k<cols.length){let e=k;while(e<cols.length&&cols[e].grp===cols[k].grp)e++;h+=`<th class="c1 gh" colspan="${e-k}">${esc(cols[k].gname)}</th>`;k=e}h+='</tr>'}
   h+=`<tr><th class="rowh"></th>${cols.map((c,j)=>`<th class="${j===0?'tot':''} ${c.first?'c1':''} ${c.sub?'subt':''}">${esc(c.name)}${c.letter?`<span class="lt">${c.letter}</span>`:'<span class="lt">&nbsp;</span>'}</th>`).join('')}</tr></thead><tbody>`;
   if(isSum){const bn=cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])));h+=`<tr class="base"><td class="rowh">Base (mục lớn nhất)</td>${bn.map((v,j)=>`<td class="n ${j===0?'tot':''} ${cols[j].first?'c1':''}">${num(v)}</td>`).join('')}</tr>`}
   const fq=S.filters.find(f=>f.q===q.id);
@@ -577,8 +585,8 @@ function render(){
   h+='</tbody></table></div>';
   const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.length?', có bộ lọc đáp án':''}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
-  if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, không gồm Total và cột Tổng của từng công ty. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
-  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt), cố định, không đổi theo bộ lọc. Có số quý trước cho Total, thành phố, công ty, công ty × thành phố và sản phẩm (S10).`);
+  if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, chỉ so giữa 4 công ty trong cùng một nhóm, không gồm các cột TOTAL. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
+  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt), cố định, không đổi theo bộ lọc. Có số quý trước cho mọi cột của kiểu chia giống report.`);
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
   $('#content').innerHTML=h;
