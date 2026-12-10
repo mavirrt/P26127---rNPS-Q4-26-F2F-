@@ -128,11 +128,13 @@ select{padding:6px 30px 6px 11px;border:1px solid var(--rule-2);border-radius:8p
 .twrap{overflow:auto;max-height:calc(100vh - 150px)}
 table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:100%}
 th,td{padding:10px 14px;border-bottom:1px solid #EDF0F5}
-thead th{position:sticky;top:0;z-index:2;background:#F8FAFC;font-weight:600;font-size:13px;text-align:right;vertical-align:bottom;border-bottom:1px solid var(--rule-2);width:118px;min-width:118px;max-width:150px;white-space:normal;line-height:1.3}
+thead th{position:sticky;top:0;z-index:2;background:#F8FAFC;font-weight:600;font-size:13px;text-align:right;vertical-align:bottom;border-bottom:1px solid var(--rule-2);width:92px;min-width:92px;max-width:130px;white-space:normal;line-height:1.3}
+thead tr.g th.gh{color:var(--navy);font-weight:600;text-align:center;border-bottom:1px solid var(--rule)}
+th.subt,td.subt{background:#FAFBFD}
 thead tr.g th{font-size:12.5px;font-weight:500;color:var(--muted);text-align:left;padding-bottom:4px;border-bottom:0;background:#F8FAFC}
 thead tr.g+tr th{top:30px}
 thead .lt{display:block;color:var(--faint);font-weight:500;font-size:12px;margin-top:2px}
-.rowh{position:sticky;left:0;z-index:1;background:#fff;text-align:left!important;min-width:300px;width:auto;white-space:normal;line-height:1.4}
+.rowh{position:sticky;left:0;z-index:1;background:#fff;text-align:left!important;min-width:250px;width:auto;white-space:normal;line-height:1.4}
 thead .rowh{z-index:3;background:#F8FAFC}
 td.n{text-align:right;white-space:nowrap}
 td.tot,th.tot{background:#FAFBFD}
@@ -226,7 +228,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const SIG_Z=1.96*Math.sqrt(1.5);
 let D,Q={},N=0,sumMetric='mean';
-const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],banner:'S2',view:'both',sig:true,cur:null};
+const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],banner:'STD',view:'both',sig:true,cur:null};
 const num=x=>Number(x).toLocaleString('vi');
 
 fetch('data.json?t='+Date.now()).then(r=>r.json()).then(init).catch(e=>{$('#content').innerHTML='<div class="empty">Không đọc được data.json. Tải lại trang sau ít phút.</div>'});
@@ -237,7 +239,7 @@ function init(d){
   try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.banner=h.b;S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
   if(!S.cur||!(Q[S.cur]||S.cur.startsWith('SUM:')))S.cur='Q1';
   buildSide();buildStatus();
-  $('#banner').innerHTML='<option value="">Không chia (chỉ Total)</option>'+D.questions.filter(q=>q.kind==='cat'&&!q.scale&&q.codes.length>=2&&q.codes.length<=12).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
+  $('#banner').innerHTML='<option value="">Không chia (chỉ Total)</option><option value="STD">Thành phố + từng công ty theo thành phố</option>'+D.questions.filter(q=>q.kind==='cat'&&!q.scale&&q.codes.length>=2&&q.codes.length<=12).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
   document.querySelectorAll('#view button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render()});
   const sw=$('#sigsw');sw.onclick=()=>{S.sig=!S.sig;render()};sw.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();sw.click()}};
   $('#banner').onchange=e=>{S.banner=e.target.value;render()};
@@ -290,19 +292,33 @@ function mask(){
   }
   return m;
 }
+// Nhóm cột: STD = Thành phố | Công ty khảo sát | từng công ty × (Tổng, thành phố)
+function bannerGroups(){
+  if(S.banner==='STD'&&Q.S2&&Q.S9){
+    const city=Q.S2,br=Q.S9;const sc=l=>({'Hồ Chí Minh':'HCM','Hà Nội':'HN'}[l]||l);
+    const g=[{name:'Thành phố',cols:city.codes.map(([c,l])=>({name:sc(l),t:i=>has(city,i,c)}))},
+             {name:'Công ty khảo sát',cols:br.codes.map(([c,l])=>({name:l,t:i=>has(br,i,c)}))}];
+    br.codes.forEach(([bc,bl])=>g.push({name:bl,cols:[{name:'Tổng',sub:true,t:i=>has(br,i,bc)},...city.codes.map(([cc,cl])=>({name:sc(cl),t:i=>has(br,i,bc)&&has(city,i,cc)}))]}));
+    return g;
+  }
+  const bq=Q[S.banner];
+  return bq?[{name:fullTitle(bq),cols:bq.codes.map(([c,l])=>({name:l,t:i=>has(bq,i,c)}))}]:[];
+}
+function bannerName(){return S.banner==='STD'?'thành phố và từng công ty':Q[S.banner]?short(Q[S.banner]):''}
 function columns(m){
-  const cols=[{name:'Total',idx:m}];
-  const b=Q[S.banner];
-  if(b) b.codes.forEach(([c,l])=>{const x=new Uint8Array(N);for(let i=0;i<N;i++)if(m[i]&&has(b,i,c))x[i]=1;cols.push({name:l,code:c,idx:x})});
-  cols.forEach((c,j)=>c.letter=j?LET[j-1]:'');
+  const cols=[{name:'Total',idx:m,grp:0,gname:''}];let L=0;
+  bannerGroups().forEach((g,gi)=>g.cols.forEach((c,k)=>{const x=new Uint8Array(N);for(let i=0;i<N;i++)if(m[i]&&c.t(i))x[i]=1;
+    cols.push({name:c.name,idx:x,grp:gi+1,gname:g.name,sub:!!c.sub,first:k===0,letter:c.sub?'':LET[L++]||'?'})}));
+  cols[0].letter='';
   return cols;
 }
+const testable=(cols,a,b)=>a!==b&&cols[a].grp>0&&cols[a].grp===cols[b].grp&&!cols[a].sub&&!cols[b].sub;
 // sig test giữa các cột banner (z, deff 1.5, n-1 cho tỷ lệ; bỏ qua n<2 và ô count = 0)
 function sigProp(cells,cols){
   const out=cells.map(()=> '');
-  if(!S.sig||cols.length<3)return out;
+  if(!S.sig)return out;
   for(let a=1;a<cols.length;a++)for(let b=1;b<cols.length;b++){
-    if(a===b)continue;const A=cells[a],B=cells[b];
+    if(!testable(cols,a,b))continue;const A=cells[a],B=cells[b];
     if(A.n<2||B.n<2||A.k===0||B.k===0)continue;
     const p1=A.k/A.n,p2=B.k/B.n;if(p1<=p2)continue;
     const se=Math.sqrt(p1*(1-p1)/(A.n-1)+p2*(1-p2)/(B.n-1));
@@ -312,9 +328,9 @@ function sigProp(cells,cols){
 }
 function sigMean(st,cols){
   const out=st.map(()=> '');
-  if(!S.sig||cols.length<3)return out;
+  if(!S.sig)return out;
   for(let a=1;a<cols.length;a++)for(let b=1;b<cols.length;b++){
-    if(a===b)continue;const A=st[a],B=st[b];
+    if(!testable(cols,a,b))continue;const A=st[a],B=st[b];
     if(A.n<2||B.n<2||A.mean<=B.mean)continue;
     const se=Math.sqrt(A.sd*A.sd/A.n+B.sd*B.sd/B.n);
     if(se>0&&(A.mean-B.mean)/se>SIG_Z)out[a]+=cols[b].letter;
@@ -418,9 +434,9 @@ function overview(q,cols,rows,isSum,g){
     right+=`<div class="band"><i style="width:${pr*100}%;background:var(--pro)"></i><i style="width:${pa*100}%;background:var(--pas)"></i><i style="width:${de*100}%;background:var(--det)"></i></div>
       <div class="legend"><span><i style="background:var(--pro)"></i>${names[0]} <b>${P(pr)}</b></span><span><i style="background:var(--pas)"></i>${names[1]} <b>${P(pa)}</b></span><span><i style="background:var(--det)"></i>${names[2]} <b>${P(de)}</b></span></div>`;
     if(cols.length>2){
-      const per=cols.slice(1).map(c=>{const w=scaleVals(q,c.idx),m=w.length;return{l:c.name,n:m,val:q.nps?(m?(w.filter(x=>x>=9).length-w.filter(x=>x<=6).length)/m*100:NaN):(m?w.reduce((a,b)=>a+b,0)/m:NaN)}});
+      const per=cols.slice(1).filter(c=>!c.sub).map(c=>{const w=scaleVals(q,c.idx),m=w.length;return{l:(S.banner!=='STD'||c.gname==='Thành phố'||c.gname==='Công ty khảo sát'?'':c.gname+', ')+c.name,n:m,val:q.nps?(m?(w.filter(x=>x>=9).length-w.filter(x=>x<=6).length)/m*100:NaN):(m?w.reduce((a,b)=>a+b,0)/m:NaN)}});
       const mxv=Math.max(...per.map(p=>Math.abs(p.val)||0),1);
-      right+=`<h3 style="margin-top:22px">${q.nps?'NPS':'Điểm trung bình'} theo ${esc(short(Q[S.banner]))}</h3><div class="hb">${per.map(p=>`<span class="l">${esc(p.l)} <small>n=${num(p.n)}</small></span><div class="tr"><i style="width:${(Math.max(p.val,0)/(q.nps?100:10)*100||0).toFixed(1)}%"></i></div><div class="v">${q.nps?F1(p.val):F2(p.val)}</div>`).join('')}</div>`;
+      right+=`<h3 style="margin-top:22px">${q.nps?'NPS':'Điểm trung bình'} theo ${esc(bannerName())}</h3><div class="hb">${per.map(p=>`<span class="l">${esc(p.l)} <small>n=${num(p.n)}</small></span><div class="tr"><i style="width:${(Math.max(p.val,0)/(q.nps?100:10)*100||0).toFixed(1)}%"></i></div><div class="v">${q.nps?F1(p.val):F2(p.val)}</div>`).join('')}</div>`;
     } else right+=`<div class="kv">${q.nps?`<span>Điểm trung bình</span><b>${F2(mean)}</b>`:''}<span>Số người có điểm</span><b>${num(n)}</b></div>`;
     return `<div class="panel ov"><div><h3>Phân bố điểm<small>Total, n=${num(n)}</small></h3>${hist}</div><div>${right}</div></div>`;
   }
@@ -431,7 +447,7 @@ function overview(q,cols,rows,isSum,g){
 
 function render(){
   location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),b:S.banner,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
-  $('#banner').value=Q[S.banner]?S.banner:'';
+  $('#banner').value=(Q[S.banner]||S.banner==='STD')?S.banner:'';
   document.querySelectorAll('#view button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
   $('#sigsw').classList.toggle('on',S.sig);$('#sigsw').setAttribute('aria-checked',S.sig);
   document.querySelectorAll('.pill').forEach(e=>{const on=S.status.has(e.dataset.k);e.classList.toggle('on',on);e.setAttribute('aria-pressed',on)});
@@ -455,14 +471,14 @@ function render(){
     subs.push('Base '+num(rows[0].vals[0]));
   }
   const showC=S.view!=='pct',showP=S.view!=='count';
-  const b=Q[S.banner];
+  const b=cols.length>1;
   let h=`<div class="qhead"><span class="code">${esc(isSum?g:q.id)}</span><div><h2>${esc(title)}</h2><div class="sub">${subs.map(s=>`<span>${esc(s)}</span>`).join('')}</div></div><div class="acts">${isSum?`<select id="sumM" aria-label="Chỉ tiêu"><option value="mean">Điểm trung bình</option><option value="t2b">Top 2 Box</option><option value="t3b">Top 3 Box</option></select>`:''}</div></div>`;
   h+=overview(q,cols,rows,isSum,g);
   // table
-  h+=`<div class="panel tp"><div class="tp-h"><h3>Bảng số liệu${b?' theo '+esc(short(b)):''}</h3><span class="sp"></span><button class="btn" id="cp">Copy sang Excel</button><button class="btn" id="csv">Tải CSV</button></div><div class="twrap"><table><thead>`;
-  if(b)h+=`<tr class="g"><th class="rowh"></th><th class="tot"></th><th class="c1" colspan="${cols.length-1}">${esc(fullTitle(b))}</th></tr>`;
-  h+=`<tr><th class="rowh"></th>${cols.map((c,j)=>`<th class="${j===0?'tot':''} ${j===1?'c1':''}">${esc(c.name)}${c.letter?`<span class="lt">${c.letter}</span>`:'<span class="lt">&nbsp;</span>'}</th>`).join('')}</tr></thead><tbody>`;
-  if(isSum){const bn=cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])));h+=`<tr class="base"><td class="rowh">Base (mục lớn nhất)</td>${bn.map((v,j)=>`<td class="n ${j===0?'tot':''} ${j===1?'c1':''}">${num(v)}</td>`).join('')}</tr>`}
+  h+=`<div class="panel tp"><div class="tp-h"><h3>Bảng số liệu${b?' theo '+esc(bannerName()):''}</h3><span class="sp"></span><button class="btn" id="cp">Copy sang Excel</button><button class="btn" id="csv">Tải CSV</button></div><div class="twrap"><table><thead>`;
+  if(b){h+=`<tr class="g"><th class="rowh"></th><th class="tot"></th>`;let k=1;while(k<cols.length){let e=k;while(e<cols.length&&cols[e].grp===cols[k].grp)e++;h+=`<th class="c1 gh" colspan="${e-k}">${esc(cols[k].gname)}</th>`;k=e}h+='</tr>'}
+  h+=`<tr><th class="rowh"></th>${cols.map((c,j)=>`<th class="${j===0?'tot':''} ${c.first?'c1':''} ${c.sub?'subt':''}">${esc(c.name)}${c.letter?`<span class="lt">${c.letter}</span>`:'<span class="lt">&nbsp;</span>'}</th>`).join('')}</tr></thead><tbody>`;
+  if(isSum){const bn=cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])));h+=`<tr class="base"><td class="rowh">Base (mục lớn nhất)</td>${bn.map((v,j)=>`<td class="n ${j===0?'tot':''} ${cols[j].first?'c1':''}">${num(v)}</td>`).join('')}</tr>`}
   const fq=S.filters.find(f=>f.q===q.id);
   rows.forEach(r=>{
     const key=/NPS|Mean/.test(r.label)&&r.type==='mean';
@@ -474,7 +490,7 @@ function render(){
     else lab=esc(r.label.replace('Base (người trả lời câu này)','Base'));
     h+=`<tr class="${cls}"><td class="rowh">${lab}</td>`;
     cols.forEach((c,j)=>{
-      const k=(j===0?' tot':'')+(j===1?' c1':'');
+      const k=(j===0?' tot':'')+(cols[j].first?' c1':'')+(cols[j].sub?' subt':'');
       if(r.type==='base'){h+=`<td class="n${k}">${num(r.vals[j])}</td>`;return}
       const sg=S.sig&&r.sig&&r.sig[j]?`<span class="sg">${r.sig[j]}</span>`:'';
       if(r.vals){h+=`<td class="n${k}"><div class="pv">${r.fmt===f2?F2(r.vals[j]):r.fmt===fn?FN(r.vals[j]):r.fmt(r.vals[j])}${sg}</div></td>`;return}
@@ -487,14 +503,14 @@ function render(){
   h+='</tbody></table></div>';
   const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.length?', có bộ lọc đáp án':''}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
-  if(S.sig&&cols.length>2)notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột chia, không gồm Total. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
+  if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, không gồm Total và cột Tổng của từng công ty. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
   $('#content').innerHTML=h;
   if(isSum){$('#sumM').value=sumMetric;$('#sumM').onchange=e=>{sumMetric=e.target.value;render()}}
   document.querySelectorAll('.go').forEach(a=>a.onclick=e=>{e.preventDefault();S.cur=a.dataset.q;render();$('main').scrollTop=0});
   document.querySelectorAll('.rf').forEach(bn=>bn.onclick=()=>{const c=+bn.dataset.c;let f=S.filters.find(f=>f.q===q.id);if(!f){f={q:q.id,codes:new Set()};S.filters.push(f)}f.codes.has(c)?f.codes.delete(c):f.codes.add(c);if(!f.codes.size)S.filters=S.filters.filter(x=>x!==f);render();toast('Đã cập nhật bộ lọc '+q.id)});
-  const grid=()=>{const out=[[(isSum?g:q.id)+': '+title],[subs.join(' | ')],[],['',...cols.map(c=>c.name+(c.letter?' ('+c.letter+')':''))]];
+  const grid=()=>{const out=[[(isSum?g:q.id)+': '+title],[subs.join(' | ')],[],['',...cols.map(c=>c.gname||'')],['',...cols.map(c=>c.name+(c.letter?' ('+c.letter+')':''))]];
     if(isSum)out.push(['Base (max)',...cols.map((c,j)=>Math.max(...rows.map(r=>r.n[j])))]);
     rows.forEach(r=>{
       if(r.type==='base'){out.push(['Base',...r.vals]);return}
