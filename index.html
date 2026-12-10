@@ -77,6 +77,7 @@ select{padding:6px 30px 6px 11px;border:1px solid var(--rule-2);border-radius:8p
 .dd{position:relative;display:inline-block}
 .bchips{display:inline-flex;gap:8px;flex-wrap:wrap}
 .bchip{display:inline-flex;align-items:center;gap:2px;background:var(--sel-50);border:1px solid #C9D6FB;border-radius:9px;padding:1px 2px 1px 1px}
+.bchip.empty{background:#FFF4DC;border-color:#EBCF8C}
 .bchip .btn{border:0;background:none;padding:5px 8px}
 .bchip .rx{border:0;background:none;cursor:pointer;font-size:15px;color:var(--muted);padding:0 6px}
 #addB{max-width:230px}
@@ -244,10 +245,10 @@ tr:hover .rf,.rf:focus-visible{opacity:1;border-color:var(--rule-2)}
   <main>
     <div class="ctrl">
       <div class="grp"><span>Phiếu</span><div class="pills" id="stchips"></div></div>
-      <div class="grp"><span>Cột</span><div class="dd"><button class="btn" id="bcolBtn" data-t="STD" aria-haspopup="true" aria-expanded="false">Như report</button><div class="ddp" hidden></div></div><select id="addB" aria-label="Thêm cột theo câu"></select><span id="bchips" class="bchips"></span></div>
+      <div class="grp"><span>Cột</span><div class="dd"><button class="btn" id="bcolBtn" data-t="STD" aria-haspopup="true" aria-expanded="false">Như report</button><div class="ddp" hidden></div></div></div>
+      <div class="grp"><span>Lọc</span><select id="addB" aria-label="Lọc theo câu"></select><span id="bchips" class="bchips"></span></div>
       <div class="grp"><span>Hiện</span><div class="seg" id="view"><button data-v="both">% và số phiếu</button><button data-v="pct">%</button><button data-v="count">Số phiếu</button></div></div>
       <div class="sw" id="sigsw" role="switch" tabindex="0"><i></i>Sig test</div>
-      <button class="btn" id="addF">Lọc theo đáp án</button>
       <div class="count" id="cnt"></div>
       <div class="fchips" id="fchips" hidden></div>
     </div>
@@ -266,7 +267,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const SIG_Z=1.96*Math.sqrt(1.5);
 let D,Q={},N=0,sumMetric='mean';
-const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],bsel:{},extra:[],view:'both',sig:true,cur:null};
+const S={status:new Set(['Đã duyệt','Chờ duyệt']),filters:[],bsel:{},view:'both',sig:true,cur:null};
 const num=x=>Number(x).toLocaleString('vi');
 
 fetch('data.json?t='+Date.now()).then(r=>r.json()).then(init).catch(e=>{$('#content').innerHTML='<div class="empty">Không đọc được data.json. Tải lại trang sau ít phút.</div>'});
@@ -274,19 +275,19 @@ fetch('data.json?t='+Date.now()).then(r=>r.json()).then(init).catch(e=>{$('#cont
 function init(d){
   D=d;N=d.n;d.questions.forEach(q=>Q[q.id]=q);
   $('#upd').textContent='Dữ liệu lúc '+d.updated;
-  try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.bsel=h.bs||{};S.extra=h.ex||[];S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
+  try{const h=JSON.parse(decodeURIComponent(location.hash.slice(1)||'null'));if(h){S.status=new Set(h.s);S.filters=h.f.map(f=>({q:f.q,codes:new Set(f.c)}));S.bsel=h.bs||{};S.view=h.v;S.sig=h.g;S.cur=h.q;sumMetric=h.m||'mean'}}catch(e){}
   if(!S.cur||!(Q[S.cur]||S.cur.startsWith('SUM:')))S.cur='Q1';
   buildSide();buildStatus();
   buildAddB();
   document.querySelectorAll('#view button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render()});
   const sw=$('#sigsw');sw.onclick=()=>{S.sig=!S.sig;render()};sw.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();sw.click()}};
-  $('#addB').onchange=e=>{const v=e.target.value;if(v&&!S.extra.some(x=>x.q===v))S.extra.push({q:v,c:null});e.target.value='';render()};
+  $('#addB').onchange=e=>{const v=e.target.value;e.target.value='';if(!v)return;let k=S.filters.findIndex(x=>x.q===v);if(k<0){S.filters.push({q:v,codes:new Set()});k=S.filters.length-1}render();
+    const b=document.querySelector(`[data-t="${k}"]`);if(b)openBcol(String(k),b,b.nextElementSibling)};
   document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&b.closest('.dd')){e.stopPropagation();const p=b.nextElementSibling;const open=!p.hidden;closeBcol();if(!open)openBcol(b.dataset.t,b,p)}
-    const x=e.target.closest('[data-rx]');if(x){S.extra.splice(+x.dataset.rx,1);render()}});
+    const x=e.target.closest('[data-rx]');if(x){S.filters.splice(+x.dataset.rx,1);render()}});
   document.addEventListener('click',e=>{if(!e.target.closest('.dd'))closeBcol()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBcol()});
   $('#q').oninput=buildSide;
-  $('#addF').onclick=()=>openFilter();
   $('#fCancel').onclick=()=>$('#mbg').style.display='none';
   $('#mbg').onclick=e=>{if(e.target.id==='mbg')$('#mbg').style.display='none'};
   $('#menuBtn').onclick=()=>$('#side').classList.toggle('open');
@@ -329,7 +330,7 @@ function mask(){
   for(let i=0;i<N;i++){
     if(!S.status.has(D.status[i]))continue;
     let ok=true;
-    for(const f of S.filters){const q=Q[f.q];if(!q){continue}let any=false;for(const c of f.codes)if(has(q,i,c)){any=true;break}if(!any){ok=false;break}}
+    for(const f of S.filters){const q=Q[f.q];if(!q||!f.codes.size){continue}let any=false;for(const c of f.codes)if(has(q,i,c)){any=true;break}if(!any){ok=false;break}}
     if(ok)m[i]=1;
   }
   return m;
@@ -348,15 +349,13 @@ function bannerGroups(){
     const okG=sel.g?new Set(sel.g):null,okB=sel.b?new Set(sel.b.map(String)):null;
     out=g.filter(x=>!okG||okG.has(x.name)).map(x=>({...x,cols:x.cols.filter(c=>c.sub||!okB||okB.has(c.key.match(/S9:(\d+)/)[1]))}));
   }
-  S.extra.forEach(e=>{const bq=Q[e.q];if(!bq)return;const ok=e.c?new Set(e.c):null;
-    out.push({name:bq.id+': '+short(bq),cols:bq.codes.filter(([c])=>!ok||ok.has(c)).map(([c,l])=>({name:l,key:bq.id+':'+c,t:i=>has(bq,i,c)}))})});
   return out;
 }
 function buildAddB(){
-  const used=new Set(S.extra.map(x=>x.q));
-  $('#addB').innerHTML='<option value="">＋ Thêm cột theo câu…</option>'+D.questions.filter(q=>q.kind==='cat'&&!q.scale&&q.codes.length>=2&&q.codes.length<=12&&!used.has(q.id)).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
+  const used=new Set(S.filters.map(x=>x.q));
+  $('#addB').innerHTML='<option value="">＋ Chọn câu để lọc…</option>'+D.questions.filter(q=>q.kind==='cat'&&!used.has(q.id)).map(q=>`<option value="${esc(q.id)}">${esc(q.id)}: ${esc(short(q))}</option>`).join('');
 }
-function bannerName(){return 'TOTAL, thành phố, sản phẩm × công ty'+(S.extra.length?' + '+S.extra.map(x=>x.q).join(', '):'')}
+function bannerName(){return 'TOTAL, thành phố, sản phẩm × công ty'}
 function columns(m){
   const cols=[{name:'Total',idx:m,grp:0,gname:'',key:'T',letter:''}];
   bannerGroups().forEach((g,gi)=>{let L=0;
@@ -373,7 +372,7 @@ const PREV={wave:"Q2'26",Q1:{T:54,'S9:1':43,'S9:2':63,'S9:3':57,'S9:4':60,
   'S10:4':44,'S10:4|S9:1':31,'S10:4|S9:2':57,'S10:4|S9:3':48,
   'S10:2':55,'S10:2|S9:1':43,'S10:2|S9:2':63,'S10:2|S9:3':54,'S10:2|S9:4':60,
   'S10:1':53,'S10:1|S9:1':58,'S10:1|S9:3':46}};
-const prevNps=(q,c)=>{const t=PREV[q.id];return t&&c.key in t?t[c.key]:NaN};
+const prevNps=(q,c)=>{if(S.filters.some(f=>f.codes.size))return NaN;const t=PREV[q.id];return t&&c.key in t?t[c.key]:NaN};
 const F0=x=>isFinite(x)?Math.round(x).toLocaleString('vi'):'–';
 const DIFF=x=>!isFinite(x)?'–':x>0?`<span style="color:var(--pro)">+${x}</span>`:x<0?`<span style="color:var(--det)">−${-x}</span>`:'0';
 const testable=(cols,a,b)=>a!==b&&cols[a].grp>0&&cols[a].grp===cols[b].grp&&!cols[a].sub&&!cols[b].sub;
@@ -555,14 +554,15 @@ function overview(q,cols,rows,isSum,g){
 }
 
 function render(){
-  location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),bs:S.bsel,ex:S.extra,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
+  location.replace('#'+encodeURIComponent(JSON.stringify({s:[...S.status],f:S.filters.map(f=>({q:f.q,c:[...f.codes]})),bs:S.bsel,v:S.view,g:S.sig,q:S.cur,m:sumMetric})));
   $('#bcolBtn').textContent='Như report'+bcolLabel('STD');buildAddB();
-  $('#bchips').innerHTML=S.extra.map((e,k)=>`<span class="bchip"><span class="dd"><button class="btn" data-t="${k}" aria-haspopup="true">${esc(e.q)}${bcolLabel(k)}</button><span class="ddp" hidden></span></span><button class="rx" data-rx="${k}" aria-label="Bỏ cột ${esc(e.q)}">×</button></span>`).join('');
+  $('#bchips').innerHTML=S.filters.map((f,k)=>`<span class="bchip ${f.codes.size?'':'empty'}"><span class="dd"><button class="btn" data-t="${k}" aria-haspopup="true" title="${esc(fullTitle(Q[f.q]||{id:f.q}))}">${esc(f.q)}${bcolLabel(String(k))}</button><span class="ddp" hidden></span></span><button class="rx" data-rx="${k}" aria-label="Bỏ lọc ${esc(f.q)}">×</button></span>`).join('')+(S.filters.length>1?'<button class="link" id="clrF2">Bỏ tất cả</button>':'');
+  if($('#clrF2'))$('#clrF2').onclick=()=>{S.filters=[];render()};
   document.querySelectorAll('#view button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
   $('#sigsw').classList.toggle('on',S.sig);$('#sigsw').setAttribute('aria-checked',S.sig);
   document.querySelectorAll('.pill').forEach(e=>{const on=S.status.has(e.dataset.k);e.classList.toggle('on',on);e.setAttribute('aria-pressed',on)});
   document.querySelectorAll('.qi[data-id]').forEach(e=>e.classList.toggle('on',e.dataset.id===S.cur));
-  const fc=$('#fchips');fc.hidden=!S.filters.length;
+  const fc=$('#fchips');fc.hidden=true;
   fc.innerHTML=S.filters.map((f,k)=>{const q=Q[f.q];const labs=q?q.codes.filter(([c])=>f.codes.has(c)).map(x=>x[1]):[];return `<span class="fchip" title="${esc(labs.join('; '))}"><span><b>${esc(f.q)}</b>: ${esc(labs.join(', '))}</span><button data-k="${k}" aria-label="Bỏ lọc ${esc(f.q)}">×</button></span>`}).join('')+'<button class="link" id="clrF">Bỏ tất cả bộ lọc</button>';
   fc.querySelectorAll('.fchip button').forEach(b=>b.onclick=()=>{S.filters.splice(+b.dataset.k,1);render()});
   if($('#clrF'))$('#clrF').onclick=()=>{S.filters=[];render()};
@@ -611,10 +611,10 @@ function render(){
     h+='</tr>';
   });
   h+='</tbody></table></div>';
-  const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.length?', có bộ lọc đáp án':''}).`];
+  const notes=[`Base là số người trả lời câu này trong các phiếu đang xem (${esc([...S.status].join(', ')||'chưa chọn status')}${S.filters.filter(f=>f.codes.size).map(f=>{const q=Q[f.q];return '; lọc '+f.q+' = '+q.codes.filter(([c])=>f.codes.has(c)).map(x=>x[1]).join(', ')}).join('')}).`];
   if(q.multi)notes.push('Câu nhiều lựa chọn nên tổng % có thể vượt 100%.');
   if(S.sig&&cols.some(c=>c.letter))notes.push('Sig test 95% (z-test hai phía, deff 1,5) giữa các cột trong cùng một nhóm, chỉ so giữa 4 công ty trong cùng một nhóm, không gồm các cột TOTAL. Chữ đỏ cạnh một số cho biết số đó cao hơn có ý nghĩa so với cột mang chữ ấy.');
-  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt), cố định, không đổi theo bộ lọc. Có số quý trước cho mọi cột của kiểu chia giống report.`);
+  if(q.nps&&PREV[q.id])notes.push(`NPS quý trước lấy từ report ${PREV.wave} (N=2.472, chỉ phiếu đã duyệt). Khi đang lọc theo đáp án, số quý trước được ẩn vì không cùng nhóm người để so. Có số quý trước cho mọi cột của kiểu chia giống report.`);
   if(q.scale||isSum)notes.push('Điểm trung bình và Top Box không tính mã Không biết/Không áp dụng.');
   h+=`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join('')}</div></div>`;
   $('#content').innerHTML=h;
@@ -635,16 +635,18 @@ function render(){
 }
 function bcolLists(t){
   if(t==='STD')return[{k:'g',title:'Nhóm',items:['TOTAL','HCMC','HANOI','CD','TW','CL','CC'].map(x=>[x,x])},{k:'b',title:'Công ty',items:Q.S9.codes.map(([c,l])=>[String(c),l])}];
-  const e=S.extra[+t],bq=e&&Q[e.q];return bq?[{k:'c',title:esc(bq.id)+': '+esc(short(bq)),items:bq.codes.map(([c,l])=>[c,l])}]:[];
+  const f=S.filters[+t],bq=f&&Q[f.q];return bq?[{k:'c',title:esc(bq.id)+': '+esc(short(bq)),items:bq.codes.map(([c,l])=>[c,l])}]:[];
 }
-function bcolGet(t,k,all){const st=t==='STD'?(S.bsel.STD||{})[k]:(S.extra[+t]||{}).c;return st?st.map(String):all.map(String)}
+function bcolGet(t,k,all){if(t!=='STD')return [...((S.filters[+t]||{}).codes||[])].map(String);const st=(S.bsel.STD||{})[k];return st?st.map(String):all.map(String)}
 function bcolSet(t,k,vals,all){
   const full=vals.length===all.length;
   if(t==='STD'){const o={...(S.bsel.STD||{})};if(full)delete o[k];else o[k]=vals;S.bsel={...S.bsel,STD:o}}
-  else S.extra[+t].c=full?null:vals.map(Number);
+  else S.filters[+t].codes=new Set(vals.map(Number));
 }
 function bcolLabel(t){
   const L=bcolLists(t);
+  if(t!=='STD'){const f=S.filters[+t],q=Q[f.q];const labs=q?q.codes.filter(([c])=>f.codes.has(c)).map(x=>x[1]):[];
+    return ': '+(labs.length?(labs.length>2?labs.length+'/'+q.codes.length+' đáp án':labs.join(', ')):'chưa chọn')+' ▾'}
   const parts=L.map(l=>{const sel=bcolGet(t,l.k,l.items.map(x=>x[0]));return sel.length===l.items.length?null:`${sel.length}/${l.items.length}`}).filter(Boolean);
   return (parts.length?': '+parts.join(', '):'')+' ▾';
 }
@@ -654,11 +656,11 @@ function openBcol(t,btn,p){
     return `<div class="ddg" data-k="${l.k}"><div class="ddh"><b>${l.title}</b><span><button class="link" data-a="all">Chọn hết</button><button class="link" data-a="none">Bỏ hết</button></span></div>`+
       l.items.map(([v,tt])=>`<label><input type="checkbox" value="${esc(v)}" ${sel.has(String(v))?'checked':''}><span>${esc(tt)}</span></label>`).join('')+'</div>'}).join('');
   const apply=g=>{const k=g.dataset.k,l=L.find(x=>x.k===k),all=l.items.map(x=>String(x[0]));let v=[...g.querySelectorAll('input:checked')].map(x=>x.value);
-    if(!v.length){v=all;g.querySelectorAll('input').forEach(x=>x.checked=true);toast('Cần giữ ít nhất 1 cột')}
+    if(!v.length&&t==='STD'){v=all;g.querySelectorAll('input').forEach(x=>x.checked=true);toast('Cần giữ ít nhất 1 cột')}
     bcolSet(t,k,v,all);render();
     const nb=document.querySelector(`[data-t="${t}"]`);if(nb){openBcol(t,nb,nb.nextElementSibling)}};
   p.querySelectorAll('.ddg').forEach(g=>{g.querySelectorAll('input').forEach(x=>x.onchange=()=>apply(g));
-    g.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const on=b.dataset.a==='all';g.querySelectorAll('input').forEach((x,i)=>x.checked=on||i===0);apply(g)})});
+    g.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const on=b.dataset.a==='all';g.querySelectorAll('input').forEach((x,i)=>x.checked=on||(t==='STD'&&i===0));apply(g)})});
   p.onclick=ev=>ev.stopPropagation();
   p.hidden=false;btn.setAttribute('aria-expanded','true');
 }
