@@ -1,5 +1,6 @@
 """Google Sheet (Data_Label + Data_Code từ stg_sync.gs) -> data.json cho dashboard tabulation.
-Chạy: python3 build_data.py label.csv code.csv ../data.json [titles.json]
+Chạy: python3 build_data.py label.csv code.csv data.json config.json
+config.json: titles, banner, prev, default_status, default_question, drop_regex (xem references/config.md).
 - Bỏ cột hệ thống STG và mọi cột thông tin cá nhân (Infor, tên PVV, MaBCH, CustomData...).
 - Câu đóng (single/multi), thang 0-10, câu số -> đưa vào; câu mở -> chỉ liệt kê tên, không đưa dữ liệu.
 """
@@ -7,7 +8,8 @@ import sys, re, json, datetime as dt
 import pandas as pd
 
 lab_f, code_f, out_f = sys.argv[1:4]
-titles = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else {}
+cfg = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else {}
+titles = cfg.get('titles', cfg if 'banner' not in cfg and 'project' not in cfg else {})
 notes = {k: v.get('note', '') for k, v in titles.items() if isinstance(v, dict)}
 titles = {k: (v.get('t', '') if isinstance(v, dict) else v) for k, v in titles.items() if not k.startswith('_')}
 titles = {k: v for k, v in titles.items() if isinstance(v, str) and v.strip()}
@@ -23,7 +25,7 @@ cols = list(L.columns)
 last_sys = max(i for i, c in enumerate(cols) if c in (
     'SecondsFromLastInterview', 'MetersFromLastInterview', 'FlaggedByGPSAccuracyComment', 'DeviceType', 'LastUsedLanguage'))
 qcols = cols[last_sys + 1:]
-PII = re.compile(r'^(Infor\b|S0 \||MaBCH$|CustomData|SbjNam$)', re.I)
+PII = re.compile(cfg.get('drop_regex') or r'^(Infor\b|S0 \||MaBCH$|CustomData|SbjNam$)', re.I)
 
 def base_of(c): return c.split(' | ')[0].split(' [')[0].replace(' (khác)', '')
 def nat(s): return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
@@ -111,7 +113,8 @@ ST_VI = {'Approved': 'Đã duyệt', 'Requires Approval': 'Chờ duyệt', 'Retu
 out = dict(
     updated=(dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=7)).strftime('%H:%M %d/%m/%Y'),
     n=len(L), status=[ST_VI.get(s, s) for s in L.Status],
-    questions=questions, open_ended=oe_list)
+    questions=questions, open_ended=oe_list,
+    cfg={k: v for k, v in cfg.items() if k not in ('titles', 'drop_regex', '_ghi_chu')})
 json.dump(out, open(out_f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f'{len(L)} phiếu, {len(questions)} câu chạy bảng, {len(oe_list)} câu mở bỏ qua'
       + (f'; cảnh báo lệch label/code: {sorted(set(warn))}' if warn else ''))

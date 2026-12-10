@@ -16,7 +16,7 @@ get() {
 }
 get Data_Label label.csv
 get Data_Code code.csv
-python3 "$HERE/build_data.py" label.csv code.csv data.json "$HERE/titles.json"
+python3 "$HERE/build_data.py" label.csv code.csv data.json "$HERE/config.json"
 NEW=$( { python3 -c "import json,hashlib;d=json.load(open('data.json'));d.pop('updated',None);print(hashlib.sha1(json.dumps(d,sort_keys=True).encode()).hexdigest())"; sha1sum "$HERE/../index.html" | cut -c1-12; } | tr '\n' ' ')
 OLD=$(cat "$ROOT/data.sha" 2>/dev/null || true)
 if [ "$NEW" = "$OLD" ]; then echo "Không có thay đổi"; exit 0; fi
